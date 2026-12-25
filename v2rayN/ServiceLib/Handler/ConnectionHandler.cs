@@ -92,7 +92,8 @@ public static class ConnectionHandler
             for (var i = 0; i < 2; i++)
             {
                 var timer = Stopwatch.StartNew();
-                await client.GetAsync(url, linkedToken).ConfigureAwait(false);
+                using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, linkedToken).ConfigureAwait(false);
+                if (!ServiceLib.ViewModels.StatusBarViewModel.AcceptResponse(new Uri(url), response.StatusCode)) return -1;
                 timer.Stop();
                 oneTime.Add((int)timer.Elapsed.TotalMilliseconds);
                 await Task.Delay(100, linkedToken);

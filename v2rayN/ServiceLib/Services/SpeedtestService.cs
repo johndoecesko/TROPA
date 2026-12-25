@@ -496,6 +496,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         {
             using var handler = HttpClientHelper.CreateProxySocketsHttpHandler(it.Port, new());
             handler.ConnectTimeout = Global.LocalFetch;
+            handler.AllowAutoRedirect = false;
             using var client = new HttpClient(handler, false);
             responseTime = await ConnectionHandler.GetRealPingTime(client, ct);
 

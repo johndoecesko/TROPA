@@ -279,7 +279,11 @@ public class RecoveryPolicyTests
         public void Dispose()
         {
             File.Delete(System.IO.Path.Combine(Path, "test.marker"));
-            _folder.Delete();
+            for (var attempt = 0; ; attempt++)
+            {
+                try { _folder.Delete(); break; }
+                catch (IOException) when (attempt < 5) { Thread.Sleep(50); }
+            }
         }
     }
 }

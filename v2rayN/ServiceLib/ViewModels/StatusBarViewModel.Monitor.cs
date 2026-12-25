@@ -193,6 +193,7 @@ public partial class StatusBarViewModel
         AppEvents.AppExitRequested.AsObservable().Subscribe(_ =>
         {
             NetworkChange.NetworkAddressChanged -= OnNetworkChange;
+            CancelSurvey();
             _timer?.Dispose();
             _timer = null;
             _generation++;

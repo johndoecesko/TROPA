@@ -1,0 +1,62 @@
+namespace ServiceLib.ViewModels;
+
+public partial class StatusBarViewModel
+{
+    [Reactive] public partial string SurveyText { get; set; } = "Проверка отправит запрос через каждый подходящий сервер.";
+    [Reactive] public partial bool SurveyBusy { get; set; }
+    private CancellationTokenSource? _survey;
+
+    internal static bool CanSurvey(ProfileItem item) => item.IsSub && !item.IsComplex() &&
+        item.ConfigType != EConfigType.Custom && item.Port is > 0 and <= 65535 &&
+        !string.IsNullOrWhiteSpace(item.Address) && item.Address is not ("0.0.0.0" or "::") &&
+        item.Remarks != AetherManager.ProfileRemarks;
+
+    private async Task<List<ProfileItem>> SurveyPeers(ProfileItem active)
+    {
+        if (string.IsNullOrEmpty(active.Subid)) return [];
+        var group = await ConfigDbQuery.GetSubItem(active.Subid);
+        if (group?.Enabled != true) return [];
+        return (await ConfigDbQuery.ProfileItems(active.Subid) ?? []).Where(CanSurvey).ToList();
+    }
+
+    public void CancelSurvey() => _survey?.Cancel();
+
+    public async Task SurveyAsync(ProfilesViewModel profiles, bool speed = false)
+    {
+        if (SurveyBusy || EnableAether) return;
+        SurveyBusy = true;
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(speed ? 15 : 3));
+        _survey = limit;
+        try
+        {
+            var active = await ConfigDbQuery.GetProfileItem(_config.IndexId);
+            var peers = active == null ? [] : await SurveyPeers(active);
+            if (peers.Count == 0) { SurveyText = "Выберите сервер включённой подписки."; return; }
+            var completed = new ConcurrentDictionary<string, int>();
+            var service = new SpeedtestService(_config, result =>
+            {
+                if (result.IndexId.IsNullOrEmpty()) return Task.CompletedTask;
+                if (int.TryParse(result.Delay, out var delay) && delay != 0) completed[result.IndexId] = delay;
+                RxSchedulers.MainThreadScheduler.Schedule(() =>
+                {
+                    if (_survey != limit) return;
+                    _ = profiles.SetSpeedTestResult(result);
+                    SurveyText = $"Проверено {completed.Count} из {peers.Count}";
+                });
+                return Task.CompletedTask;
+            });
+            SurveyText = $"Проверка · {peers.Count} серверов";
+            foreach (var batch in peers.Chunk(12))
+            {
+                limit.Token.ThrowIfCancellationRequested();
+                await service.RunLoop(speed ? ESpeedActionType.Mixedtest : ESpeedActionType.Realping, batch.ToList(), limit.Token);
+            }
+            limit.Token.ThrowIfCancellationRequested();
+            SurveyText = $"Ответили {completed.Values.Count(ms => ms > 0)} из {peers.Count} · без результата {peers.Count - completed.Count}";
+            if (_config.IndexId == active!.IndexId) await PickMeasuredServer(profiles, false);
+        }
+        catch (OperationCanceledException) { SurveyText = "Проверка остановлена"; }
+        catch (Exception) { SurveyText = "Не удалось завершить проверку. Проверьте адрес теста и ядра."; }
+        finally { _survey = null; SurveyBusy = false; }
+    }
+}

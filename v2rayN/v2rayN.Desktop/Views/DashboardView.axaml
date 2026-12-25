@@ -311,6 +311,12 @@
             <Expander Header="Быстрый выбор сервера" HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="8">
                     <WrapPanel>
+                        <Button Name="surveyPeers" IsEnabled="{Binding !StatusBarViewModel.SurveyBusy}" Content="Проверить серверы" />
+                        <Button Name="surveySpeed" IsEnabled="{Binding !StatusBarViewModel.SurveyBusy}" Content="Замерить скорость" ToolTip.Tip="Загружает тестовые данные, расходует трафик подписки" />
+                        <Button Name="stopSurvey" IsVisible="{Binding StatusBarViewModel.SurveyBusy}" Content="Остановить" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding StatusBarViewModel.SurveyText}" TextWrapping="Wrap" />
+                    <WrapPanel>
                         <Button Name="suggestPeer" Content="Подобрать резерв" />
                         <Button Name="switchPeer" Content="Перейти на лучший резерв" />
                     </WrapPanel>
