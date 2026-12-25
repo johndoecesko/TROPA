@@ -382,7 +382,7 @@ public partial class MainWindowViewModel : MyReactiveObject
 
         StatusBarViewModel.PrepareProxyCore = Reload;
         if (StatusBarViewModel.NeedsCore) await Reload();
-        StatusBarViewModel.StartMonitor(ProfilesViewModel);
+        await StatusBarViewModel.StartMonitor(ProfilesViewModel);
     }
 
     #endregion Init

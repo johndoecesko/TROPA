@@ -24,4 +24,20 @@ public class AutoTests
         item.Address = "0.0.0.0";
         await StatusBarViewModel.CanSurvey(item).Should().BeFalse();
     }
+
+    [Test]
+    public async Task HistoryIsBoundedAndExpires()
+    {
+        var policy = new RecoveryPolicy();
+        for (var i = 1; i <= 25; i++) policy.Record("a", i);
+        var now = DateTimeOffset.UtcNow;
+        var row = new ProfileExItem { IndexId = "a", RecentProbes = policy.Snapshot("a"), ProbeTime = now.ToUnixTimeSeconds() };
+        await row.RecentProbes.Split(',').Length.Should().BeEqualTo(20);
+        var copy = new RecoveryPolicy();
+        copy.Restore([row], now);
+        await copy.Snapshot("a").Should().BeEqualTo(policy.Snapshot("a"));
+        var stale = new RecoveryPolicy();
+        stale.Restore([row], now.AddDays(2));
+        await stale.Snapshot("a").Should().BeEqualTo("");
+    }
 }

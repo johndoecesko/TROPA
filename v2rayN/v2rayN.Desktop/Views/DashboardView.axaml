@@ -315,6 +315,7 @@
                         <Button Name="surveySpeed" IsEnabled="{Binding !StatusBarViewModel.SurveyBusy}" Content="Замерить скорость" ToolTip.Tip="Загружает тестовые данные, расходует трафик подписки" />
                         <Button Name="stopSurvey" IsVisible="{Binding StatusBarViewModel.SurveyBusy}" Content="Остановить" />
                     </WrapPanel>
+                    <TextBlock Text="{Binding StatusBarViewModel.Ranking}" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding StatusBarViewModel.SurveyText}" TextWrapping="Wrap" />
                     <WrapPanel>
                         <Button Name="suggestPeer" Content="Подобрать резерв" />

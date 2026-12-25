@@ -182,9 +182,11 @@ public partial class StatusBarViewModel
 
     internal void MarkLoaded(string id) => _loadedId = id;
 
-    internal void StartMonitor(ProfilesViewModel profiles)
+    internal async Task StartMonitor(ProfilesViewModel profiles)
     {
         if (_timer != null) return;
+        _recovery.Restore(await ProfileExManager.Instance.GetProfileExs(), DateTimeOffset.UtcNow);
+        QualityHistory = _recovery.History(_runningIndexId);
         _ = ApplyWifiAsync();
         _timer = new System.Threading.Timer(state =>
             RxSchedulers.MainThreadScheduler.Schedule(() => { _ = PollAsync(profiles); }),
@@ -326,6 +328,7 @@ public partial class StatusBarViewModel
             _next = DateTimeOffset.UtcNow.AddSeconds(BlConnected ? NetworkPreferences.Interval(QualityIndex) : 2);
             ConnectionStateDisplay = BlConnected ? ResUI.TbConnected : "Нет ответа";
             var step = _recovery.Observe(id, delay, DateTimeOffset.UtcNow, AutoFailover && QualityIndex != 6 && !EnableAether);
+            ProfileExManager.Instance.SaveProbes(id, _recovery.Snapshot(id), DateTimeOffset.UtcNow);
             QualityHistory = _recovery.History(id);
             if (step == RecoveryStep.Restart)
             {

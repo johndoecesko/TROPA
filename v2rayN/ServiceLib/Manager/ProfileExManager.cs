@@ -138,6 +138,14 @@ public class ProfileExManager
         }
     }
 
+    public void SaveProbes(string id, string history, DateTimeOffset now)
+    {
+        var row = GetProfileExItem(id);
+        row.RecentProbes = history;
+        row.ProbeTime = now.ToUnixTimeSeconds();
+        IndexIdEnqueue(id);
+    }
+
     public void SetTestDelay(string indexId, int delay)
     {
         var profileEx = GetProfileExItem(indexId);

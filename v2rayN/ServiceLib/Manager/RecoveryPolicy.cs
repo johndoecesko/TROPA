@@ -2,7 +2,7 @@ namespace ServiceLib.Manager;
 
 public enum RecoveryStep { Wait, Restart, Switch }
 
-/// <summary>Session-local observations. Never cross subscription boundaries.</summary>
+/// <summary>Bounded measurements and session-local cooldowns.</summary>
 public sealed class RecoveryPolicy
 {
     private readonly Dictionary<string, DateTimeOffset> _excluded = [];
@@ -16,9 +16,7 @@ public sealed class RecoveryPolicy
 
     public RecoveryStep Observe(string id, int delay, DateTimeOffset now, bool auto)
     {
-        if (!_samples.TryGetValue(id, out var history)) _samples[id] = history = new();
-        history.Enqueue(delay);
-        if (history.Count > 20) history.Dequeue();
+        Record(id, delay);
         if (delay > 0)
         {
             Reset();
@@ -51,6 +49,34 @@ public sealed class RecoveryPolicy
         return results.Where(r => r.Delay > 0 && eligible.Contains(r.IndexId))
             .OrderByDescending(Score).ThenBy(r => r.IndexId, StringComparer.Ordinal)
             .Select(r => r.IndexId).FirstOrDefault();
+    }
+
+    internal void Record(string id, int delay)
+    {
+        if (!_samples.TryGetValue(id, out var history)) _samples[id] = history = new();
+        history.Enqueue(delay);
+        if (history.Count > 20) history.Dequeue();
+    }
+
+    internal string Snapshot(string id) => _samples.TryGetValue(id, out var q) ? string.Join(",", q) : "";
+
+    internal void Restore(IEnumerable<ProfileExItem> rows, DateTimeOffset now)
+    {
+        foreach (var row in rows)
+        {
+            var age = now.ToUnixTimeSeconds() - row.ProbeTime;
+            if (age is < 0 or > 86400 || row.RecentProbes is not { Length: > 0 and < 256 }) continue;
+            foreach (var part in row.RecentProbes.Split(',').TakeLast(20))
+                if (int.TryParse(part, out var ms) && ms is >= -1 and <= 600000) Record(row.IndexId, ms);
+        }
+    }
+
+    internal string Ranking(IEnumerable<ProfileItem> peers, IEnumerable<ProfileExItem> results)
+    {
+        var map = peers.ToDictionary(p => p.IndexId);
+        return string.Join(Environment.NewLine, results.Where(r => r.Delay > 0 && map.ContainsKey(r.IndexId))
+            .OrderByDescending(Score).ThenBy(r => r.IndexId, StringComparer.Ordinal).Take(5)
+            .Select(r => $"{Score(r) * 100:F0}/100 · {r.Delay} мс · {map[r.IndexId].Remarks} · {History(r.IndexId)}"));
     }
 
     public string History(string id)

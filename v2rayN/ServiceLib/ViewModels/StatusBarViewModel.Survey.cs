@@ -4,6 +4,7 @@ public partial class StatusBarViewModel
 {
     [Reactive] public partial string SurveyText { get; set; } = "Проверка отправит запрос через каждый подходящий сервер.";
     [Reactive] public partial bool SurveyBusy { get; set; }
+    [Reactive] public partial string Ranking { get; set; } = "";
     private CancellationTokenSource? _survey;
 
     internal static bool CanSurvey(ProfileItem item) => item.IsSub && !item.IsComplex() &&
@@ -52,6 +53,16 @@ public partial class StatusBarViewModel
                 await service.RunLoop(speed ? ESpeedActionType.Mixedtest : ESpeedActionType.Realping, batch.ToList(), limit.Token);
             }
             limit.Token.ThrowIfCancellationRequested();
+            foreach (var peer in peers)
+            {
+                var ms = completed.GetValueOrDefault(peer.IndexId, -1);
+                _recovery.Record(peer.IndexId, ms);
+                ProfileExManager.Instance.SetTestDelay(peer.IndexId, ms);
+                ProfileExManager.Instance.SaveProbes(peer.IndexId, _recovery.Snapshot(peer.IndexId), DateTimeOffset.UtcNow);
+            }
+            await ProfileExManager.Instance.SaveTo();
+            Ranking = _recovery.Ranking(peers, await ProfileExManager.Instance.GetProfileExs());
+            QualityHistory = _recovery.History(_runningIndexId);
             SurveyText = $"Ответили {completed.Values.Count(ms => ms > 0)} из {peers.Count} · без результата {peers.Count - completed.Count}";
             if (_config.IndexId == active!.IndexId) await PickMeasuredServer(profiles, false);
         }
