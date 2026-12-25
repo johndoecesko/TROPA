@@ -5,6 +5,30 @@ public static class SysProxyHandler
     private static readonly string _tag = "SysProxyHandler";
     private static readonly Lazy<PacManager> _pacManager = new(() => new PacManager());
 
+    internal static bool MatchesRoute(ESysProxyType type, bool enabled, string? server, string? pac,
+        string expected, int pacPort) => type switch
+    {
+        ESysProxyType.ForcedChange => enabled && string.IsNullOrEmpty(pac) && !string.IsNullOrEmpty(expected)
+            && string.Equals(expected, server, StringComparison.OrdinalIgnoreCase),
+        ESysProxyType.Pac => !enabled && pac?.StartsWith($"http://{Global.Loopback}:{pacPort}/pac?t=", StringComparison.Ordinal) == true,
+        _ => true
+    };
+
+    internal static bool? RouteIntact(Config config)
+    {
+        var mode = config.SystemProxyItem.SysProxyType;
+        if (!OperatingSystem.IsWindows() || mode is not (ESysProxyType.ForcedChange or ESysProxyType.Pac)) return true;
+        try
+        {
+            using var settings = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
+            if (settings == null) return null;
+            var expected = GetWindowsProxyString(config, AppManager.Instance.GetLocalPort(EInboundProtocol.socks));
+            return MatchesRoute(mode, settings.GetValue("ProxyEnable") is 1, settings.GetValue("ProxyServer") as string,
+                settings.GetValue("AutoConfigURL") as string, expected.strProxy, AppManager.Instance.GetLocalPort(EInboundProtocol.pac));
+        }
+        catch (Exception) { return null; }
+    }
+
     public static async Task<bool> UpdateSysProxy(Config config, bool forceDisable)
     {
         var type = config.SystemProxyItem.SysProxyType;

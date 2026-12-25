@@ -128,7 +128,7 @@ public sealed class AppManager
         {
             Logging.SaveLog("AppExitAsync Begin");
 
-            if (CurrentConfig.SystemProxyItem.SysProxyType is ESysProxyType.ForcedChange or ESysProxyType.Pac)
+            if (CurrentConfig.SystemProxyItem.SysProxyType is (ESysProxyType.ForcedChange or ESysProxyType.Pac) && SysProxyHandler.RouteIntact(CurrentConfig) != false)
                 await SysProxyHandler.UpdateSysProxy(CurrentConfig, true);
             AppEvents.AppExitRequested.Publish();
             await Task.Delay(50); //Wait for AppExitRequested to be processed

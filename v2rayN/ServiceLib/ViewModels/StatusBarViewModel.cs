@@ -687,8 +687,9 @@ public partial class StatusBarViewModel : MyReactiveObject
                 return;
             }
         }
+        var external = type == ESysProxyType.ForcedClear && SysProxyHandler.RouteIntact(_config) == false;
         _config.SystemProxyItem.SysProxyType = type;
-        await ChangeSystemProxyAsync(type, true);
+        await ChangeSystemProxyAsync(type, !external);
         NoticeManager.Instance.SendMessageEx($"{ResUI.TipChangeSystemProxy} - {GetSysProxyTypeDisplay(type)}");
 
         SystemProxySelected = (int)_config.SystemProxyItem.SysProxyType;

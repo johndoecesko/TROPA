@@ -103,6 +103,7 @@ public partial class StatusBarViewModel
             using var timeout = new CancellationTokenSource(5000);
             var delay = Ready && RouteActive ? await ProbeAsync(_config.SpeedTestItem.SpeedPingTestUrl, timeout.Token) : -1;
             if (generation != _generation) { Checks = "Маршрут изменился. Повторите проверку."; return; }
+            var intact = SysProxyHandler.RouteIntact(_config);
             var tun = _config.TunModeItem;
             var dnsRisk = !EnableTun || tun.DnsMode == "disabled";
             var v6Risk = Utils.HasGlobalIPv6Address() && (!EnableTun || !tun.EnableIPv6Address);
@@ -113,6 +114,9 @@ public partial class StatusBarViewModel
                     IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(ep => ep.Port)),
                 Ready ? "Ядро запущено" : "Ядро не готово",
                 delay > 0 ? $"Ответ через SOCKS за {delay} мс" : "Нет подтверждённого ответа через SOCKS",
+                !BlSystemProxySet && !BlSystemProxyPac ? "Системный прокси TROPA не выбран" :
+                    intact == true ? "Системный прокси соответствует настройкам" :
+                    intact == false ? "Прокси Windows изменён извне. Возможен трафик вне TROPA." : "Не удалось проверить прокси",
                 dnsRisk ? "DNS · возможен выход запросов вне туннеля" : "DNS · перехват TUN не отключён",
                 v6Risk ? "IPv6 · возможен маршрут вне туннеля" : "IPv6 · явного конфликта настроек нет",
                 KillSwitchManager.Instance.IsActive ? "Kill Switch включён с исключениями" : "Kill Switch выключен",
@@ -208,6 +212,7 @@ public partial class StatusBarViewModel
         {
             if (!_reloading)
             {
+                CancelSurvey();
                 _recovery.Reset();
                 _ = ApplyWifiAsync();
             }
@@ -293,6 +298,8 @@ public partial class StatusBarViewModel
         var tick = DateTimeOffset.UtcNow;
         if (WakeDetected(_lastTick, tick))
         {
+            CancelSurvey();
+            if (RouteActive) Checks = "После перерыва повторно проверяем маршрут и соединение.";
             _recovery.Reset();
             _ = ApplyWifiAsync();
             ResetVerification();
@@ -313,6 +320,14 @@ public partial class StatusBarViewModel
                 BlConnected = false;
                 ConnectionStateDisplay = "Нет сети";
                 _next = now.AddSeconds(2);
+                return;
+            }
+            if (SysProxyHandler.RouteIntact(_config) == false)
+            {
+                BlConnected = false;
+                ConnectionStateDisplay = "Прокси Windows изменён";
+                Checks = "Возможен выход трафика вне TROPA. Проверьте другой VPN или прокси. Автосмена приостановлена.";
+                _next = now.AddSeconds(3);
                 return;
             }
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));

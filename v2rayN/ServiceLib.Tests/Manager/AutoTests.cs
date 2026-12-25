@@ -1,4 +1,5 @@
 using ServiceLib.Manager;
+using ServiceLib.Handler.SysProxy;
 using ServiceLib.ViewModels;
 
 namespace ServiceLib.Tests.Manager;
@@ -78,5 +79,16 @@ public class AutoTests
         await (item.ConfigType == EConfigType.Anytls && item.CoreType == ECoreType.sing_box).Should().BeTrue();
         await (SubscriptionImport.DirectServer("anytls://test@example.org?insecure=1") == null).Should().BeTrue();
         await (SubscriptionImport.DirectServer("anytls://test@example.org:0") == null).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task DetectChangedProxyWithoutTouchingWindows()
+    {
+        const string expected = "127.0.0.1:10808";
+        await SysProxyHandler.MatchesRoute(ESysProxyType.ForcedChange, true, expected, null, expected, 1).Should().BeTrue();
+        await SysProxyHandler.MatchesRoute(ESysProxyType.ForcedChange, false, expected, null, expected, 1).Should().BeFalse();
+        await SysProxyHandler.MatchesRoute(ESysProxyType.ForcedChange, true, "127.0.0.1:9", null, expected, 1).Should().BeFalse();
+        await SysProxyHandler.MatchesRoute(ESysProxyType.Pac, false, null, "http://127.0.0.1:1/pac?t=2", expected, 1).Should().BeTrue();
+        await SysProxyHandler.MatchesRoute(ESysProxyType.Pac, false, null, "http://127.0.0.1:11/pac?t=2", expected, 1).Should().BeFalse();
     }
 }
