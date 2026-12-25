@@ -6,6 +6,28 @@ namespace ServiceLib.Tests.Manager;
 public class RecoveryPolicyTests
 {
     [Test]
+    public async Task IdleImportDoesNotNeedListener()
+    {
+        await StatusBarViewModel.RequiresCore(ESysProxyType.ForcedClear, false).Should().BeFalse();
+        await StatusBarViewModel.RequiresCore(ESysProxyType.ForcedClear, true).Should().BeTrue();
+        await StatusBarViewModel.RequiresCore(ESysProxyType.ForcedChange, false).Should().BeTrue();
+        await StatusBarViewModel.RequiresCore(ESysProxyType.Pac, false).Should().BeTrue();
+        await StatusBarViewModel.RequiresCore(ESysProxyType.Unchanged, false).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task ExplicitConnectWaitsForOwnListenerAndRejectsFailedStart()
+    {
+        var attempts = 0;
+        var ready = false;
+        Task Start() { ready = ++attempts == 2; return Task.CompletedTask; }
+        await (await StatusBarViewModel.EnsureProxyReady(() => ready, Start)).Should().BeFalse();
+        await (await StatusBarViewModel.EnsureProxyReady(() => ready, Start)).Should().BeTrue();
+        await (await StatusBarViewModel.EnsureProxyReady(() => ready, Start)).Should().BeTrue();
+        await attempts.Should().BeEqualTo(2);
+    }
+
+    [Test]
     public async Task DetachedWindowsFirewallRulesAreAccepted()
     {
         if (!OperatingSystem.IsWindows()) return;

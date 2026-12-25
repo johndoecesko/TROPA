@@ -470,6 +470,22 @@ public partial class StatusBarViewModel : MyReactiveObject
         ActiveSubscriptionWarning = SubscriptionMetadataFormatter.IsWarning(subItem, now);
     }
 
+    internal Func<Task>? PrepareProxyCore { get; set; }
+
+    // Unchanged is also used for clients that explicitly use a local proxy.
+    internal static bool RequiresCore(ESysProxyType mode, bool tun) =>
+        tun || mode != ESysProxyType.ForcedClear;
+
+    internal bool NeedsCore => RequiresCore(_config.SystemProxyItem.SysProxyType, EnableTun || _config.TunModeItem.EnableTun);
+
+    internal static async Task<bool> EnsureProxyReady(Func<bool> ready, Func<Task>? prepare)
+    {
+        if (ready()) return true;
+        if (prepare == null) return false;
+        await prepare();
+        return ready();
+    }
+
     private bool IsTrafficRouted => BlSystemProxySet || BlSystemProxyPac || EnableTun;
 
     private void UpdateConnectionState()
@@ -646,6 +662,15 @@ public partial class StatusBarViewModel : MyReactiveObject
         {
             return;
         }
+        // Never point Windows at another application's listener if our core failed to bind.
+        if (type is ESysProxyType.ForcedChange or ESysProxyType.Pac && !EnableTun && !EnableAether)
+        {
+            if (!await EnsureProxyReady(() => Ready && _loadedId == _config.IndexId, PrepareProxyCore))
+            {
+                SystemProxySelected = (int)_config.SystemProxyItem.SysProxyType;
+                return;
+            }
+        }
         _config.SystemProxyItem.SysProxyType = type;
         await ChangeSystemProxyAsync(type, true);
         NoticeManager.Instance.SendMessageEx($"{ResUI.TipChangeSystemProxy} - {GetSysProxyTypeDisplay(type)}");
@@ -668,7 +693,9 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     public async Task ChangeSystemProxyAsync(ESysProxyType type, bool blChange)
     {
-        await SysProxyHandler.UpdateSysProxy(_config, false);
+        // Opening an idle client must leave the existing Windows proxy alone.
+        if (blChange || type != ESysProxyType.ForcedClear)
+            await SysProxyHandler.UpdateSysProxy(_config, false);
 
         BlSystemProxyClear = type == ESysProxyType.ForcedClear;
         BlSystemProxySet = type == ESysProxyType.ForcedChange;

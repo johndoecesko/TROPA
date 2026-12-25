@@ -380,7 +380,8 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
         await RefreshServersDispatcherAsync();
 
-        await Reload();
+        StatusBarViewModel.PrepareProxyCore = Reload;
+        if (StatusBarViewModel.NeedsCore) await Reload();
         StatusBarViewModel.StartMonitor(ProfilesViewModel);
     }
 
@@ -417,7 +418,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         {
             await RefreshServersDispatcherAsync();
 
-            if (_config.IndexId != _config.PreIndexId)
+            if (StatusBarViewModel.NeedsCore && _config.IndexId != _config.PreIndexId)
             {
                 await Reload();
             }
@@ -715,7 +716,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             await RefreshSubscriptions();
             await RefreshServersDispatcherAsync();
             await ConfigTextHandler.SaveConfig();
-            if (_config.IndexId != previous) await Reload();
+            if (StatusBarViewModel.NeedsCore && _config.IndexId != previous) await Reload();
             NoticeManager.Instance.EnqueueSuccess(result.Message);
             return result;
         }
@@ -874,7 +875,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             {
                 if (!await CoreManager.Instance.LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context))
                     return false;
-                await SysProxyHandler.UpdateSysProxy(_config, false);
+                if (StatusBarViewModel.NeedsCore) await SysProxyHandler.UpdateSysProxy(_config, false);
                 await Task.Delay(1000);
                 return true;
             });

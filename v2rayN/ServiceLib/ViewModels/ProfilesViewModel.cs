@@ -616,7 +616,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         if (await ConfigTextHandler.SetDefaultServerIndex(indexId) == 0)
         {
             await RefreshServers();
-            Reload();
+            if (StatusBarViewModel.Instance.NeedsCore) Reload();
         }
     }
 
