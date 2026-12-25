@@ -10,7 +10,7 @@
     <WebVersion Condition="'$(WebVersion)' == ''">0.0.0-dev</WebVersion>
     <WebCommit Condition="'$(WebCommit)' == ''">unknown</WebCommit>
     <WebBuildDate Condition="'$(WebBuildDate)' == ''">unknown</WebBuildDate>
-    <WebRepository Condition="'$(WebRepository)' == ''">johndoecesko/v2rayN</WebRepository>
+    <WebRepository Condition="'$(WebRepository)' == ''">johndoecesko/TROPA</WebRepository>
   </PropertyGroup>
 
   <ItemGroup>

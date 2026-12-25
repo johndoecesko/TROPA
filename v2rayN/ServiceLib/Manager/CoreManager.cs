@@ -19,6 +19,8 @@ public class CoreManager
     private const string _tag = "CoreHandler";
 
     /// <summary>True while the main proxy core process is alive.</summary>
+    private bool _requiresPreCore;
+    public bool IsRouteRunning => IsCoreRunning && (!_requiresPreCore || _processPreService is { HasExited: false });
     public bool IsCoreRunning => _processService is { HasExited: false };
 
     public async Task Init(Config config, Func<bool, string, Task> updateFunc)
@@ -65,13 +67,13 @@ public class CoreManager
 
     /// <param name="mainContext">Resolved main context (with pre-socks ports already merged if applicable).</param>
     /// <param name="preContext">Optional pre-socks context passed to <see cref="CoreStartPreService"/>.</param>
-    public async Task LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
+    public async Task<bool> LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
     {
         ConnectionFaultManager.Instance.Reset();
         if (mainContext == null)
         {
             await UpdateFunc(false, ResUI.CheckServerSettings);
-            return;
+            return false;
         }
 
         var node = mainContext.Node;
@@ -81,7 +83,7 @@ public class CoreManager
         {
             ConnectionFaultManager.Instance.ReportCoreStartFailed();
             await UpdateFunc(true, result.Msg);
-            return;
+            return false;
         }
 
         await UpdateFunc(false, $"{node.GetSummary()}");
@@ -101,7 +103,7 @@ public class CoreManager
         if (!await CoreStart(mainContext))
         {
             ConnectionFaultManager.Instance.ReportCoreStartFailed();
-            return;
+            return false;
         }
 
         await WaitForProxyPort(preContext);
@@ -110,7 +112,7 @@ public class CoreManager
             // Keep the ordinary proxy core available when only the optional TUN
             // protection core failed. The error is reported above and the caller
             // must not treat this as a successful TUN startup.
-            return;
+            return false;
         }
 
         AppManager.Instance.RunningCoreType = preContext?.RunCoreType ?? mainContext.RunCoreType;
@@ -119,6 +121,8 @@ public class CoreManager
         {
             await UpdateFunc(true, $"{node.GetSummary()}");
         }
+        _requiresPreCore = preContext != null;
+        return IsRouteRunning;
     }
 
     public async Task<ProcessService?> LoadCoreConfigSpeedtest(List<ServerTestItem> selecteds)

@@ -161,8 +161,7 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     #region Connection indicator
 
-    // "Connected" means traffic is actually routed through the app: there is an active server
-    // (so the core is running) and the system proxy (global or PAC) is set, or TUN mode is on.
+    // Only the monitor may confirm a working route for the current core generation.
     [Reactive]
     public partial bool BlConnected { get; set; }
 
@@ -226,11 +225,12 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         if (_config.TunModeItem.EnableKillSwitch && Utils.IsWindows() && Utils.IsAdministrator())
         {
-            EnableKillSwitch = true;
-            _ = Task.Run(() => KillSwitchManager.Instance.EngageAsync());
+            if (runInit) _ = ResumeProtectionAsync();
         }
         else
         {
+            if (runInit && _config.TunModeItem.EnableKillSwitch && Utils.IsWindows())
+                NoticeManager.Instance.EnqueueWarning("Проверьте Kill Switch. Для управления брандмауэром нужны права администратора.");
             _config.TunModeItem.EnableKillSwitch = EnableKillSwitch = false;
         }
 
@@ -239,6 +239,13 @@ public partial class StatusBarViewModel : MyReactiveObject
         this.WhenAnyValue(x => x.SelectedRouting)
             .Where(y => y != null && !y.Remarks.IsNullOrEmpty())
             .SubscribeAsync(async _ => await RoutingSelectedChangedAsync());
+
+        AutoFailover = _config.SystemProxyItem.AutoFailover;
+        this.WhenAnyValue(x => x.AutoFailover).Skip(1).SubscribeAsync(async value =>
+        {
+            _config.SystemProxyItem.AutoFailover = value;
+            await ConfigTextHandler.SaveConfig();
+        });
 
         SystemProxySelected = (int)_config.SystemProxyItem.SysProxyType;
         this.WhenAnyValue(x => x.SystemProxySelected)
@@ -249,6 +256,7 @@ public partial class StatusBarViewModel : MyReactiveObject
             .SubscribeAsync(async _ => await DoEnableTun());
 
         this.WhenAnyValue(x => x.EnableKillSwitch)
+            .Skip(1)
             .SubscribeAsync(async _ => await DoEnableKillSwitch());
 
         this.WhenAnyValue(x => x.EnableAether)
@@ -441,15 +449,12 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     private void UpdateConnectionState()
     {
-        // No active server means no running core: never report "connected" in that case.
         HasActiveServer = _runningServerName.IsNotEmpty();
-        var connected = HasActiveServer && IsTrafficRouted;
-        BlConnected = connected;
-        if (connected)
-        {
-            IsConnecting = false;
-        }
-        ConnectionStateDisplay = connected ? ResUI.TbConnected : ResUI.TbDisconnected;
+        var route = (_runningIndexId, BlSystemProxySet, BlSystemProxyPac, EnableTun);
+        if (_route == route) return;
+        _route = route;
+        _recovery.Reset();
+        ResetVerification();
     }
 
     private void UpdateConnectionSummary()
@@ -491,8 +496,7 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     /// <summary>
     /// Top bar connection toggle. Reuses the existing system proxy / TUN switches:
-    /// "connect" sets the global system proxy; "disconnect" clears the system proxy
-    /// (when it is global or PAC) and turns TUN off (when it is on).
+    /// Save both switches before disconnecting so TUN-only sessions stay TUN-only.
     /// </summary>
     public async Task ToggleConnectionAsync()
     {
@@ -509,7 +513,10 @@ public partial class StatusBarViewModel : MyReactiveObject
             IsConnecting = true;
             try
             {
-                var connect = SetListenerType(ESysProxyType.ForcedChange);
+                var prefs = _config.SystemProxyItem;
+                if (prefs.ResumeTun) EnableTun = true;
+                var connect = ResumeProxyMode(prefs.ResumeTun, prefs.ResumeProxy) is { } mode
+                    ? SetListenerType(mode) : Task.CompletedTask;
                 // The UI must not stay in "connecting" forever if the proxy switch hangs.
                 await Task.WhenAny(connect, Task.Delay(ConnectingTimeout));
                 if (connect.IsCompleted)
@@ -521,11 +528,12 @@ public partial class StatusBarViewModel : MyReactiveObject
             {
                 IsConnecting = false;
             }
-            // Verify that traffic really passes now; a failure surfaces as a connection fault.
-            _ = TestServerAvailability();
+            // The monitor verifies the route after the core is ready.
             return;
         }
 
+        _config.SystemProxyItem.ResumeTun = EnableTun;
+        _config.SystemProxyItem.ResumeProxy = _config.SystemProxyItem.SysProxyType;
         if (_config.SystemProxyItem.SysProxyType is ESysProxyType.ForcedChange or ESysProxyType.Pac)
         {
             await SetListenerType(ESysProxyType.ForcedClear);
@@ -535,6 +543,10 @@ public partial class StatusBarViewModel : MyReactiveObject
             EnableTun = false;
         }
     }
+
+    internal static ESysProxyType? ResumeProxyMode(bool tun, ESysProxyType? previous) =>
+        previous is ESysProxyType.Pac or ESysProxyType.ForcedChange ? previous :
+        tun ? null : ESysProxyType.ForcedChange;
 
     private string GetRunningServerToolTipText(string serverInfo)
     {
@@ -551,9 +563,11 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         await TestServerAvailabilitySub(ResUI.Speedtesting);
 
+        var generation = _generation;
         var result = await Task.Run(ConnectionHandler.RunAvailabilityCheck);
+        if (generation != _generation || item.IndexId != _config.IndexId) return null;
         var msg = string.Format(ResUI.TestMeOutput, result.Time, result.Ip);
-        ConnectionFaultManager.Instance.ReportAvailability(result.Time > 0);
+        if (!IsTrafficRouted) ConnectionFaultManager.Instance.ReportAvailability(result.Time > 0);
 
         var ip = result.GetValidIp();
         if (ip.IsNotEmpty())
@@ -703,7 +717,7 @@ public partial class StatusBarViewModel : MyReactiveObject
                 var password = await PasswordInputInteraction.HandleSafe(RxVoid.Default);
                 if (password.IsNullOrEmpty())
                 {
-                    _config.TunModeItem.EnableTun = false;
+                    _config.TunModeItem.EnableTun = EnableTun = false;
                     return;
                 }
             }
@@ -711,6 +725,14 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         await ConfigTextHandler.SaveConfig();
         ReloadRequested.Publish();
+    }
+
+    private async Task ResumeProtectionAsync()
+    {
+        var (ok, error) = await KillSwitchManager.Instance.EngageAsync();
+        _config.TunModeItem.EnableKillSwitch = ok;
+        EnableKillSwitch = ok;
+        if (!ok) NoticeManager.Instance.EnqueueError(error);
     }
 
     private async Task DoEnableKillSwitch()
@@ -748,11 +770,15 @@ public partial class StatusBarViewModel : MyReactiveObject
 
             _config.TunModeItem.EnableKillSwitch = true;
             await ConfigTextHandler.SaveConfig();
-            NoticeManager.Instance.EnqueueSuccess("Kill Switch включён — прямой трафик заблокирован");
+            NoticeManager.Instance.EnqueueSuccess("Kill Switch включён · действуют исключения брандмауэра");
         }
         else
         {
-            await KillSwitchManager.Instance.DisengageAsync();
+            if (!await KillSwitchManager.Instance.DisengageAsync())
+            {
+                EnableKillSwitch = true;
+                return;
+            }
             _config.TunModeItem.EnableKillSwitch = false;
             await ConfigTextHandler.SaveConfig();
             NoticeManager.Instance.EnqueueSuccess("Kill Switch отключён");

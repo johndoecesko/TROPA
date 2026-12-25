@@ -12,7 +12,7 @@ public class WebUpdateReleaseSelectionTests
             "draft": false,
             "prerelease": false,
             "assets": [
-              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/v2rayN/releases/download/web-v7.25.9-web.3/WebAPI-update.json", "size": 512 }
+              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/TROPA/releases/download/web-v7.25.9-web.3/WebAPI-update.json", "size": 512 }
             ]
           },
           {
@@ -20,7 +20,7 @@ public class WebUpdateReleaseSelectionTests
             "draft": true,
             "prerelease": false,
             "assets": [
-              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/v2rayN/releases/download/7.25.6/WebAPI-update.json", "size": 512 }
+              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/TROPA/releases/download/7.25.6/WebAPI-update.json", "size": 512 }
             ]
           },
           {
@@ -28,7 +28,7 @@ public class WebUpdateReleaseSelectionTests
             "draft": false,
             "prerelease": true,
             "assets": [
-              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/v2rayN/releases/download/7.25.5/WebAPI-update.json", "size": 512 }
+              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/TROPA/releases/download/7.25.5/WebAPI-update.json", "size": 512 }
             ]
           },
           {
@@ -36,7 +36,7 @@ public class WebUpdateReleaseSelectionTests
             "draft": false,
             "prerelease": false,
             "assets": [
-              { "name": "v2rayN-linux-64.zip", "browser_download_url": "https://github.com/johndoecesko/v2rayN/releases/download/7.25.4/v2rayN-linux-64.zip", "size": 1024 }
+              { "name": "v2rayN-linux-64.zip", "browser_download_url": "https://github.com/johndoecesko/TROPA/releases/download/7.25.4/v2rayN-linux-64.zip", "size": 1024 }
             ]
           },
           {
@@ -44,8 +44,8 @@ public class WebUpdateReleaseSelectionTests
             "draft": false,
             "prerelease": false,
             "assets": [
-              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/v2rayN/releases/download/7.25.3/WebAPI-update.json", "size": 512 },
-              { "name": "v2rayN-linux-64-WebAPI-update.zip", "browser_download_url": "https://github.com/johndoecesko/v2rayN/releases/download/7.25.3/v2rayN-linux-64-WebAPI-update.zip", "size": 4096 }
+              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/TROPA/releases/download/7.25.3/WebAPI-update.json", "size": 512 },
+              { "name": "v2rayN-linux-64-WebAPI-update.zip", "browser_download_url": "https://github.com/johndoecesko/TROPA/releases/download/7.25.3/v2rayN-linux-64-WebAPI-update.zip", "size": 4096 }
             ]
           },
           {
@@ -53,7 +53,7 @@ public class WebUpdateReleaseSelectionTests
             "draft": false,
             "prerelease": false,
             "assets": [
-              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/v2rayN/releases/download/v7.25.7/WebAPI-update.json", "size": 512 }
+              { "name": "WebAPI-update.json", "browser_download_url": "https://github.com/johndoecesko/TROPA/releases/download/v7.25.7/WebAPI-update.json", "size": 512 }
             ]
           }
         ]
@@ -68,7 +68,7 @@ public class WebUpdateReleaseSelectionTests
         await selected.Tag.Should().BeEqualTo("7.25.3");
         await selected.Version.Should().BeEqualTo("7.25.3");
         await selected.IsPrerelease.Should().BeFalse();
-        await selected.ManifestUrl.Should().BeEqualTo("https://github.com/johndoecesko/v2rayN/releases/download/7.25.3/WebAPI-update.json");
+        await selected.ManifestUrl.Should().BeEqualTo("https://github.com/johndoecesko/TROPA/releases/download/7.25.3/WebAPI-update.json");
         await selected.Assets.ContainsKey("v2rayN-linux-64-WebAPI-update.zip").Should().BeTrue();
 
         var withPrerelease = V2rayRuntime.ParseWebReleaseCandidates(ReleaseIndex, allowPrerelease: true);

@@ -7,7 +7,7 @@ public class Global
     public const string GithubUrl = "https://github.com";
     public const string GithubApiUrl = "https://api.github.com/repos";
     // Repository (owner/name) this app downloads its own self-updates from.
-    public const string AppRepo = "johndoecesko/v2rayN";
+    public const string AppRepo = "johndoecesko/TROPA";
     // Fork project page ("About") and the Russian setup guide opened from the Help menu.
     public const string AppRepoUrl = GithubUrl + "/" + AppRepo;
     public const string SetupGuideUrl = AppRepoUrl + "/blob/master/docs/ru-variant-c-stealth.md";

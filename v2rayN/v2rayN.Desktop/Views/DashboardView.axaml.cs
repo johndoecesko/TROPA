@@ -35,10 +35,10 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
             this.WhenAnyValue(
                     v => v.ViewModel!.StatusBarViewModel.BlConnected,
                     v => v.ViewModel!.StatusBarViewModel.IsConnecting,
-                    v => v.ViewModel!.ConnectionFaultViewModel.HasFault,
-                    (connected, connecting, fault) => (connected, connecting, fault))
+                    v => v.ViewModel!.StatusBarViewModel.RouteActive,
+                    (connected, connecting, routed) => (connected, connecting, routed))
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
-                .Subscribe(t => UpdateConnectionVisuals(t.connected, t.connecting, t.fault))
+                .Subscribe(t => UpdateConnectionVisuals(t.connected, t.connecting, t.routed))
                 .DisposeWith(disposables);
 
             this.WhenAnyValue(v => v.ViewModel!.StatusBarViewModel.ActiveServerDelay)
@@ -54,24 +54,24 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         });
     }
 
-    private void UpdateConnectionVisuals(bool connected, bool connecting, bool fault)
+    private void UpdateConnectionVisuals(bool connected, bool connecting, bool routed)
     {
-        // A detected connection fault (see ConnectionDiagnostics) paints the Z amber while connected.
+        // An enabled but unverified route must remain disconnectable.
         var state = connecting
             ? ZConnectState.Connecting
-            : connected ? (fault ? ZConnectState.Error : ZConnectState.Connected) : ZConnectState.Disconnected;
+            : connected ? ZConnectState.Connected : routed ? ZConnectState.Error : ZConnectState.Disconnected;
         btnPower.State = state;
 
         badgeConnection.Classes.Set("Connected", connected);
         dotConnected.IsVisible = connected;
         dotDisconnected.IsVisible = !connected;
 
-        var action = connected ? ResUI.DashDisconnect : ResUI.DashConnect;
+        var action = routed ? ResUI.DashDisconnect : ResUI.DashConnect;
         txtPowerAction.Text = state switch
         {
             ZConnectState.Connecting => ResUI.DashConnecting,
-            ZConnectState.Connected or ZConnectState.Error => "Потяните назад — отключить",
-            _ => "Потяните по Z — подключить",
+            ZConnectState.Connected or ZConnectState.Error => "Нажмите, чтобы отключить",
+            _ => "Нажмите, чтобы подключить",
         };
         ToolTip.SetTip(btnPower, action);
         AutomationProperties.SetName(btnPower, action);

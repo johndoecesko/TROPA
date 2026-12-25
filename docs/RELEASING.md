@@ -1,29 +1,29 @@
 # Публикация релизов форка
 
-Приложение обновляет себя из GitHub-репозитория `johndoecesko/v2rayN`
+Приложение обновляет себя из GitHub-репозитория `johndoecesko/TROPA`
 (константа `Global.AppRepo` в `v2rayN/ServiceLib/Global.cs`; для WebAPI —
 `WebReleaseChannel.DefaultRepository`, свойство `WebRepository` в
 `v2rayN.WebAPI.csproj`). Чтобы автообновление работало, форк должен
-публиковать GitHub Releases с **теми же именами файлов, что и upstream**.
+публиковать GitHub Releases с именами файлов, указанными ниже.
 
-Адрес скачивания: `https://github.com/johndoecesko/v2rayN/releases/download/<тег>/<файл>`.
+Адрес скачивания: `https://github.com/johndoecesko/TROPA/releases/download/<тег>/<файл>`.
 Тег релиза — версия (например `7.25.3`, допустим префикс `v`); проверка идёт
-через `https://api.github.com/repos/johndoecesko/v2rayN/releases`.
+через `https://api.github.com/repos/johndoecesko/TROPA/releases`.
 
 ## Файлы для десктопного приложения (CoreInfoManager.cs)
 
-- `v2rayN-windows-64.zip`
-- `v2rayN-windows-arm64.zip`
-- `v2rayN-linux-64.zip`
-- `v2rayN-linux-arm64.zip`
-- `v2rayN-linux-riscv64.zip`
-- `v2rayN-linux-loong64.zip`
-- `v2rayN-macos-64.zip`
-- `v2rayN-macos-arm64.zip`
+- `Tropa-windows-64.zip`
+- `Tropa-windows-arm64.zip`
+- `Tropa-linux-64.zip`
+- `Tropa-linux-arm64.zip`
+- `Tropa-linux-riscv64.zip`
+- `Tropa-linux-loong64.zip`
+- `Tropa-macos-64.zip`
+- `Tropa-macos-arm64.zip`
 
 Для Windows updater дополнительно подставляет суффиксы к имени:
 `-desktop.zip` (Avalonia-сборка, если рядом есть `libHarfBuzzSharp.dll`)
-и `-aot.zip` (AOT-сборка). Например, `v2rayN-windows-64-desktop.zip`.
+и `-aot.zip` (AOT-сборка). Например, `Tropa-windows-64-desktop.zip`.
 Если такого файла нет в релизе, обновление этой сборки не скачается.
 
 ## Файлы для WebAPI (v2rayN.WebAPI/Assets/web-assets.json)
@@ -41,7 +41,7 @@
 | linux-loongarch64 | `v2rayN-linux-loong64-WebAPI.zip` | `v2rayN-linux-loong64-WebAPI-update.zip` |
 
 Ссылки на файлы в манифесте должны вести на
-`https://github.com/johndoecesko/v2rayN/releases/download/<тег>/<файл>`
+`https://github.com/johndoecesko/TROPA/releases/download/<тег>/<файл>`
 (иной хост или вложенные пути отвергаются проверкой доверия).
 
 ## Важно

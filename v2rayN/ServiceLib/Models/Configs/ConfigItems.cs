@@ -220,6 +220,9 @@ public class ClashUIItem
 
 public class SystemProxyItem
 {
+    public bool ResumeTun { get; set; }
+    public ESysProxyType? ResumeProxy { get; set; }
+    public bool AutoFailover { get; set; }
     public ESysProxyType SysProxyType { get; set; }
     public string SystemProxyExceptions { get; set; }
     public bool NotProxyLocalAddress { get; set; } = true;

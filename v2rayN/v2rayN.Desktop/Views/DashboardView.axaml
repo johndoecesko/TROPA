@@ -259,6 +259,22 @@
                 </Grid>
             </Border>
 
+            <Border Classes="TropaCard">
+                <StackPanel Spacing="8">
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap"
+                        Text="{Binding StatusBarViewModel.RouteDescription}" />
+                    <TextBlock Text="Kill Switch включён · действуют исключения Windows"
+                        TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableKillSwitch}" />
+                    <TextBlock Text="Активен резервный канал Aether"
+                        TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableAether}" />
+                    <CheckBox Content="Автосмена сервера при сбое"
+                        IsChecked="{Binding StatusBarViewModel.AutoFailover, Mode=TwoWay}" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}"
+                        Text="После трёх ошибок — резерв из той же подписки. Сначала измерьте задержку серверов." />
+                </StackPanel>
+            </Border>
+            <Expander Header="Режим, маршруты и защита" HorizontalContentAlignment="Stretch">
+            <StackPanel Spacing="12">
             <!--  2x2 Mode Controls Grid  -->
             <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
                 <!--  System Proxy  -->
@@ -355,7 +371,7 @@
                             </StackPanel>
                             <TextBlock
                                 Foreground="{DynamicResource TropaSubtleTextBrush}"
-                                Text="Блокировать прямой трафик при обрыве VPN (Брандмауэр Windows)"
+                                Text="Ограничить исходящий трафик Windows. Действуют разрешающие правила и исключения."
                                 TextWrapping="Wrap" />
                         </StackPanel>
                         <ToggleSwitch
@@ -398,6 +414,9 @@
                         Theme="{DynamicResource SimpleToggleSwitch}" />
                 </Grid>
             </Border>
+
+            </StackPanel>
+            </Expander>
 
             <!--  Live Traffic Speed Card  -->
             <Border Classes="TropaCard">

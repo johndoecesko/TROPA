@@ -3,15 +3,11 @@ using System.Diagnostics;
 namespace ServiceLib.Manager;
 
 /// <summary>
-/// Windows Defender Firewall Kill Switch: blocks all outbound traffic except local/LAN/DHCP
-/// and Tropa's VPN core executables, automatically cleaning up on exit or post-crash restart.
+/// Changes the default outbound policy only. Existing explicit allow rules still apply.
+/// Persist the three original defaults before mutation and retain them until verified cleanup.
 /// </summary>
 public sealed class KillSwitchManager
 {
-    private const string RulePrefix = "Tropa-KillSwitch-";
-    private const string RuleAllowLocal = RulePrefix + "Allow-Local";
-    private const string RuleAllowDhcp = RulePrefix + "Allow-DHCP";
-    private const string RuleAllowCorePrefix = RulePrefix + "Allow-Core-";
     private const string MarkerFileName = "killswitch.active";
 
     private static readonly Lazy<KillSwitchManager> _instance = new(() => new());
@@ -21,157 +17,144 @@ public sealed class KillSwitchManager
 
     public bool IsActive { get; private set; }
 
-    private static string MarkerPath => Utils.GetConfigPath(MarkerFileName);
+    private readonly string MarkerPath;
+    private readonly Func<bool> _canManage;
+    private readonly Func<List<string>> _corePaths;
+    private readonly Func<string, List<string>?, Task<string>> _run;
+
+    private KillSwitchManager() : this(Utils.GetConfigPath(MarkerFileName),
+        () => Utils.IsWindows() && Utils.IsAdministrator(), GetCoreExePaths, RunAsync) { }
+
+    internal KillSwitchManager(string path, Func<bool> canManage, Func<List<string>> corePaths,
+        Func<string, List<string>?, Task<string>> run)
+    {
+        MarkerPath = path;
+        _canManage = canManage;
+        _corePaths = corePaths;
+        _run = run;
+    }
 
     public bool HasStaleMarker() => File.Exists(MarkerPath);
 
-    public async Task<(bool Success, string Error)> EngageAsync()
-    {
-        if (!Utils.IsWindows())
-        {
-            return (false, "Kill Switch поддерживается только в Windows");
+    // Outbound defaults only, in Domain / Private / Public order.
+    public static bool IsSnapshot(string value) =>
+        value.Length == 5 && value[1] == ',' && value[3] == ',' &&
+        value.Split(',').All(x => x is "0" or "1");
+
+    private const string Init = """
+        $ErrorActionPreference = 'Stop'
+        $fw = New-Object -ComObject HNetCfg.FwPolicy2
+        $profiles = @(1,2,4)
+        function Snapshot { ($profiles | ForEach-Object { [int]$fw.DefaultOutboundAction($_) }) -join ',' }
+        function Cleanup {
+            $owned = @($fw.Rules | Where-Object { $_.Name -match '^Tropa-KillSwitch-Allow-(Local|DHCP|Core-[0-9]+)$' })
+            foreach ($rule in $owned) { $fw.Rules.Remove($rule.Name) }
+            if ($fw.Rules | Where-Object { $_.Name -match '^Tropa-KillSwitch-Allow-(Local|DHCP|Core-[0-9]+)$' }) { throw 'Cleanup failed' }
         }
 
-        if (!Utils.IsAdministrator())
-        {
-            return (false, "Для Kill Switch требуются права администратора");
-        }
+        """;
+
+    public async Task<(bool Success, string Error)> EngageAsync()
+    {
+        if (!_canManage())
+            return (false, "Для Kill Switch нужны права администратора Windows");
 
         await _gate.WaitAsync();
         try
         {
-            await RemoveRulesInternalAsync();
-
-            var corePaths = GetCoreExePaths();
-            if (corePaths.Count == 0)
+            if (IsActive) return (true, "");
+            var paths = _corePaths();
+            if (paths.Count == 0) return (false, "Не найдены ядра VPN");
+            if (!HasStaleMarker())
             {
-                return (false, "Не найдены исполняемые файлы VPN-ядра");
+                var snapshot = await _run("Snapshot", null);
+                if (!IsSnapshot(snapshot)) throw new IOException("Не удалось получить политики Windows");
+                Directory.CreateDirectory(Path.GetDirectoryName(MarkerPath)!);
+                var temp = MarkerPath + ".tmp";
+                await File.WriteAllTextAsync(temp, snapshot);
+                File.Move(temp, MarkerPath);
             }
-
-            var (okLocal, errLocal) = await RunNetshAsync(
-                $"advfirewall firewall add rule name=\"{RuleAllowLocal}\" dir=out action=allow remoteip=127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,fe80::/10,fc00::/7 enable=yes");
-            if (!okLocal)
-            {
-                await DisengageInternalAsync();
-                return (false, errLocal);
-            }
-
-            var (okDhcp, errDhcp) = await RunNetshAsync(
-                $"advfirewall firewall add rule name=\"{RuleAllowDhcp}\" dir=out action=allow protocol=UDP remoteport=67-68 enable=yes");
-            if (!okDhcp)
-            {
-                await DisengageInternalAsync();
-                return (false, errDhcp);
-            }
-
-            for (var i = 0; i < corePaths.Count; i++)
-            {
-                var ruleName = $"{RuleAllowCorePrefix}{i}";
-                var (okCore, errCore) = await RunNetshAsync(
-                    $"advfirewall firewall add rule name=\"{ruleName}\" dir=out action=allow program=\"{corePaths[i]}\" enable=yes");
-                if (!okCore)
-                {
-                    await DisengageInternalAsync();
-                    return (false, errCore);
-                }
-            }
-
-            var (okPolicy, errPolicy) = await RunNetshAsync(
-                "advfirewall set allprofiles firewallpolicy blockinbound,blockoutbound");
-            if (!okPolicy)
-            {
-                await DisengageInternalAsync();
-                return (false, errPolicy);
-            }
-
+            await ReadSnapshotAsync();
             try
             {
-                var markerDir = Path.GetDirectoryName(MarkerPath);
-                if (!string.IsNullOrEmpty(markerDir))
-                {
-                    Directory.CreateDirectory(markerDir);
-                }
-                await File.WriteAllTextAsync(MarkerPath, DateTime.UtcNow.ToString("O"));
+                await _run("""
+                    foreach ($p in $profiles) {
+                        if (!$fw.FirewallEnabled($p)) { throw 'Windows Firewall disabled' }
+                    }
+                    Cleanup
+                    function Allow($suffix, $path, $addresses, $dhcp) {
+                        $rule = New-Object -ComObject HNetCfg.FWRule
+                        $rule.Name = 'Tropa-KillSwitch-Allow-' + $suffix
+                        $rule.Direction = 2
+                        $rule.Action = 1
+                        $rule.Enabled = $true
+                        if ($path) { $rule.ApplicationName = $path }
+                        if ($addresses) { $rule.RemoteAddresses = $addresses }
+                        if ($dhcp) { $rule.Protocol = 17; $rule.RemotePorts = '67-68' }
+                        $fw.Rules.Add($rule)
+                    }
+                    Allow 'Local' $null '127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,fe80::/10,fc00::/7' $false
+                    Allow 'DHCP' $null $null $true
+                    $i = 0
+                    foreach ($path in ($env:TROPA_CORES -split '\|')) {
+                        Allow "Core-$i" $path $null $false
+                        $i++
+                    }
+                    foreach ($p in $profiles) { $fw.DefaultOutboundAction($p) = 0 }
+                    if ((Snapshot) -ne '0,0,0') { throw 'Policy verification failed' }
+                    """, paths);
+                IsActive = true;
+                return (true, "");
             }
             catch
             {
-                // Non-fatal: firewall rules are already active.
+                await RestoreAsync();
+                throw;
             }
-
-            IsActive = true;
-            Logging.SaveLog($"KillSwitch engaged ({corePaths.Count} core binaries allowed)");
-            return (true, string.Empty);
         }
-        finally
-        {
-            _gate.Release();
-        }
+        catch (Exception ex) { return (false, ex.Message); }
+        finally { _gate.Release(); }
     }
 
-    public async Task DisengageAsync()
+    private async Task<string> ReadSnapshotAsync()
     {
-        if (!Utils.IsWindows() || !Utils.IsAdministrator())
-        {
-            TryDeleteMarker();
-            IsActive = false;
-            return;
-        }
+        var value = await File.ReadAllTextAsync(MarkerPath);
+        if (!IsSnapshot(value))
+            throw new IOException("Нет сохранённых политик Kill Switch. Проверьте брандмауэр Windows вручную.");
+        return value;
+    }
 
+    private async Task RestoreAsync()
+    {
+        var snapshot = await ReadSnapshotAsync();
+        await _run($$"""
+            $actions = @({{snapshot}})
+            for ($i=0; $i -lt 3; $i++) { $fw.DefaultOutboundAction($profiles[$i]) = $actions[$i] }
+            if ((Snapshot) -ne '{{snapshot}}') { throw 'Restore failed' }
+            Cleanup
+            """, null);
+        File.Delete(MarkerPath);
+        IsActive = false;
+    }
+
+    public async Task<bool> DisengageAsync()
+    {
         await _gate.WaitAsync();
         try
         {
-            await DisengageInternalAsync();
+            if (!HasStaleMarker() && !IsActive) return true;
+            if (!_canManage())
+                throw new IOException("Для восстановления брандмауэра запустите Tropa от администратора");
+            await RestoreAsync();
+            return true;
         }
-        finally
+        catch (Exception ex)
         {
-            _gate.Release();
+            Logging.SaveLog(nameof(DisengageAsync), ex);
+            NoticeManager.Instance.EnqueueError(ex.Message);
+            return false;
         }
-    }
-
-    private async Task DisengageInternalAsync()
-    {
-        await RunNetshAsync("advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound");
-        await RemoveRulesInternalAsync();
-        TryDeleteMarker();
-        IsActive = false;
-        Logging.SaveLog("KillSwitch disengaged");
-    }
-
-    private static async Task RemoveRulesInternalAsync()
-    {
-        var ruleNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            RuleAllowLocal,
-            RuleAllowDhcp,
-        };
-
-        for (var i = 0; i < 32; i++)
-        {
-            ruleNames.Add($"{RuleAllowCorePrefix}{i}");
-        }
-
-        // Also scan active rules to catch any extra Tropa-KillSwitch-* entries regardless of OS locale.
-        var (okShow, output) = await RunNetshCaptureAsync("advfirewall firewall show rule name=all");
-        if (okShow && !string.IsNullOrEmpty(output))
-        {
-            foreach (var rawLine in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
-            {
-                var idx = rawLine.IndexOf(RulePrefix, StringComparison.OrdinalIgnoreCase);
-                if (idx >= 0)
-                {
-                    var name = rawLine[idx..].Trim();
-                    if (!string.IsNullOrEmpty(name))
-                    {
-                        ruleNames.Add(name);
-                    }
-                }
-            }
-        }
-
-        foreach (var name in ruleNames)
-        {
-            await RunNetshAsync($"advfirewall firewall delete rule name=\"{name}\"");
-        }
+        finally { _gate.Release(); }
     }
 
     private static List<string> GetCoreExePaths()
@@ -226,71 +209,32 @@ public sealed class KillSwitchManager
         return [.. paths];
     }
 
-    private static void TryDeleteMarker()
+    private static async Task<string> RunAsync(string script, List<string>? paths = null)
     {
-        try
+        var start = new ProcessStartInfo
         {
-            if (File.Exists(MarkerPath))
-            {
-                File.Delete(MarkerPath);
-            }
-        }
-        catch
+            FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            Arguments = "-NoProfile -NonInteractive -EncodedCommand " +
+                Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(Init + "\n" + script))
+        };
+        start.Environment["TROPA_CORES"] = string.Join("|", paths ?? []);
+        using var process = Process.Start(start) ?? throw new IOException("PowerShell недоступен");
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
         {
-            // Ignore cleanup failure
+            if (!process.HasExited) process.Kill(true);
+            await process.WaitForExitAsync();
+            throw new TimeoutException("Брандмауэр Windows не ответил");
         }
-    }
-
-    private static async Task<(bool Success, string Error)> RunNetshAsync(string arguments)
-    {
-        var (ok, output) = await RunNetshCaptureAsync(arguments);
-        return ok ? (true, string.Empty) : (false, string.IsNullOrWhiteSpace(output) ? $"netsh {arguments} failed" : output);
-    }
-
-    private static async Task<(bool Success, string Output)> RunNetshCaptureAsync(string arguments)
-    {
-        try
-        {
-            using var proc = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "netsh",
-                    Arguments = arguments,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                }
-            };
-
-            if (!proc.Start())
-            {
-                return (false, "Не удалось запустить netsh");
-            }
-
-            var stdoutTask = proc.StandardOutput.ReadToEndAsync();
-            var stderrTask = proc.StandardError.ReadToEndAsync();
-
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            try
-            {
-                await proc.WaitForExitAsync(cts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                try { proc.Kill(entireProcessTree: true); } catch { }
-                return (false, "Таймаут команды netsh");
-            }
-
-            var stdout = await stdoutTask;
-            var stderr = await stderrTask;
-            var combined = string.IsNullOrWhiteSpace(stderr) ? stdout.Trim() : stderr.Trim();
-            return (proc.ExitCode == 0, combined);
-        }
-        catch (Exception ex)
-        {
-            return (false, ex.Message);
-        }
+        var detail = await error;
+        if (process.ExitCode != 0) throw new IOException("Ошибка брандмауэра Windows: " + detail);
+        return (await output).Trim();
     }
 }

@@ -381,6 +381,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         await RefreshServersDispatcherAsync();
 
         await Reload();
+        StatusBarViewModel.StartMonitor(ProfilesViewModel);
     }
 
     #endregion Init
@@ -804,6 +805,7 @@ public partial class MainWindowViewModel : MyReactiveObject
 
         try
         {
+            StatusBarViewModel.BeginReload();
             SetReloadEnabled(false);
 
             RxSchedulers.MainThreadScheduler.Schedule(() =>
@@ -825,12 +827,16 @@ public partial class MainWindowViewModel : MyReactiveObject
                 return;
             }
 
-            await Task.Run(async () =>
+            var ready = await Task.Run(async () =>
             {
-                await LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context);
+                if (!await CoreManager.Instance.LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context))
+                    return false;
                 await SysProxyHandler.UpdateSysProxy(_config, false);
                 await Task.Delay(1000);
+                return true;
             });
+            if (!ready) return;
+            StatusBarViewModel.MarkLoaded(profileItem.IndexId);
             RxSchedulers.MainThreadScheduler.Schedule(async () =>
             {
                 var result = await StatusBarViewModel.TestServerAvailability();
@@ -866,6 +872,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
         finally
         {
+            StatusBarViewModel.EndReload();
             SetReloadEnabled(true);
             _reloadSemaphore.Release();
             //If there is a next reload job, execute it.
@@ -892,11 +899,6 @@ public partial class MainWindowViewModel : MyReactiveObject
     private void SetReloadEnabled(bool enabled)
     {
         RxSchedulers.MainThreadScheduler.Schedule(() => BlReloadEnabled = enabled);
-    }
-
-    private async Task LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
-    {
-        await CoreManager.Instance.LoadCore(mainContext, preContext);
     }
 
     #endregion core job
