@@ -126,10 +126,61 @@ def check_tunnel(folder, http_port):
     print("VLESS Xray -> sing-box: 204 / relay down / request failed / relay up / 204")
 
 
+def check_secure(folder, http_port, kind):
+    """Use ephemeral credentials and trust only the disposable local certificate."""
+    import shutil
+    openssl = shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
+    def port(socktype):
+        with socket.socket(type=socktype) as sock:
+            sock.bind(("127.0.0.1", 0))
+            return sock.getsockname()[1]
+
+    exe = next(folder.rglob("sing-box.exe")).resolve()
+    remote = port(socket.SOCK_DGRAM if kind == "hysteria2" else socket.SOCK_STREAM)
+    local = port(socket.SOCK_STREAM)
+    password = str(uuid.uuid4())
+    with tempfile.TemporaryDirectory() as work:
+        subprocess.run([openssl, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                        "-nodes", "-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+                        "-keyout", "key.pem", "-out", "cert.pem"], cwd=work, check=True, stdout=subprocess.DEVNULL)
+        inbound = dict(type=kind, listen="127.0.0.1", listen_port=remote,
+                       users=[dict(name="test", password=password)],
+                       tls=dict(enabled=True, certificate_path="cert.pem", key_path="key.pem"))
+        outbound = dict(type=kind, server="127.0.0.1", server_port=remote, password=password,
+                        tls=dict(enabled=True, server_name="localhost", certificate_path="cert.pem"))
+        procs = []
+        try:
+            for name, config in [("server", dict(inbounds=[inbound], outbounds=[dict(type="direct")])),
+                                 ("client", dict(inbounds=[dict(type="socks", listen="127.0.0.1", listen_port=local)],
+                                                 outbounds=[outbound]))]:
+                Path(work, name + ".json").write_text(json.dumps(config))
+                procs.append(launch([exe, "run", "-c", name + ".json"], cwd=work,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+                time.sleep(.35)
+            for _ in range(4):
+                if any(p.poll() is not None for p in procs):
+                    raise RuntimeError(kind + " startup failed")
+                result = subprocess.run(["curl.exe", "--noproxy", "invalid.test", "--max-time", "3",
+                                         "--socks5", f"127.0.0.1:{local}", "-s", "-o", "NUL",
+                                         "-w", "%{http_code}", f"http://127.0.0.1:{http_port}/generate_204"],
+                                        capture_output=True)
+                if result.returncode == 0 and result.stdout == b"204":
+                    print(kind, "TLS loopback 204")
+                    return
+            raise RuntimeError(kind + " probe failed")
+        finally:
+            for proc in procs:
+                if proc.poll() is None:
+                    proc.terminate()
+                    proc.wait(timeout=5)
+
+
 if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), Endpoint) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         for name in ("xray", "sing-box", "mihomo"):
             check(name, Path(sys.argv[1]), server.server_port)
         check_tunnel(Path(sys.argv[1]), server.server_port)
+        for kind in ("anytls", "hysteria2"):
+            check_secure(Path(sys.argv[1]), server.server_port, kind)
         server.shutdown()

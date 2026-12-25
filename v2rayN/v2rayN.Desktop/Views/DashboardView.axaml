@@ -57,12 +57,22 @@
                         <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FontSize="17" Text="Ссылка на подписку" />
                         <Button Grid.Column="1" Name="closeSubscription" Content="Закрыть" />
                     </Grid>
-                    <TextBlock TextWrapping="Wrap" Text="Вставьте подписку HTTPS или ссылку на сервер NaiveProxy / Hysteria 2. Сервер сохранится без подключения." />
+                    <TextBlock TextWrapping="Wrap" Text="Вставьте подписку HTTPS или ссылку на сервер NaiveProxy, Hysteria 2 или AnyTLS. Сервер сохранится без подключения." />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox Name="subscriptionInput" PasswordChar="●" PlaceholderText="https://…  ·  naive+https://…  ·  hy2://…" MaxLength="16384"
+                        <TextBox Name="subscriptionInput" PasswordChar="●" PlaceholderText="https://…  ·  naive+https://…  ·  hy2://…  ·  anytls://…" MaxLength="16384"
                             AutomationProperties.Name="Ссылка на подписку" />
                         <Button Grid.Column="1" Name="pasteSubscription" Content="Вставить и загрузить" FontWeight="SemiBold" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" />
                     </Grid>
+                    <Expander Header="Ввести параметры сервера вручную">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Нужны параметры совместимого сервера. Для Hysteria 2 необходим UDP." TextWrapping="Wrap" />
+                            <WrapPanel>
+                                <Button Content="AnyTLS" Command="{Binding AddAnytlsServerCmd}" />
+                                <Button Content="NaiveProxy" Command="{Binding AddNaiveServerCmd}" />
+                                <Button Content="Hysteria 2" Command="{Binding AddHysteria2ServerCmd}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Expander>
                     <TextBlock Name="subscriptionResult" TextWrapping="Wrap" Foreground="{DynamicResource TropaTitleTextBrush}" />
                     <WrapPanel>
                         <Button Name="importSubscription" IsVisible="False" Content="Загрузить серверы" FontWeight="SemiBold" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" Padding="14,9" />

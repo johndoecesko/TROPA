@@ -67,4 +67,16 @@ public class AutoTests
         await (hy.CoreType == ECoreType.sing_box && !hy.IsSub).Should().BeTrue();
         await (SubscriptionImport.DirectServer("hy2://example.org:443") == null).Should().BeTrue();
     }
+
+    [Test]
+    public async Task AnyTlsRequiresSecureLinkAndPreservesSni()
+    {
+        var item = SubscriptionImport.DirectServer("anytls://test%40token@example.org?sni=test.example.org")!;
+        await item.Sni.Should().BeEqualTo("test.example.org");
+        await item.Port.Should().BeEqualTo(443);
+        await item.Password.Should().BeEqualTo("test@token");
+        await (item.ConfigType == EConfigType.Anytls && item.CoreType == ECoreType.sing_box).Should().BeTrue();
+        await (SubscriptionImport.DirectServer("anytls://test@example.org?insecure=1") == null).Should().BeTrue();
+        await (SubscriptionImport.DirectServer("anytls://test@example.org:0") == null).Should().BeTrue();
+    }
 }

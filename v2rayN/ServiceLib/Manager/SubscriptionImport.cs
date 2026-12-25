@@ -13,7 +13,7 @@ internal static class SubscriptionImport
         var marker = link.IndexOf("://", StringComparison.Ordinal);
         if (marker <= 0) return null;
         var scheme = link[..marker].ToLowerInvariant();
-        if (scheme is not ("naive" or "naive+https" or "naive+quic" or "hysteria2" or "hy2")) return null;
+        if (scheme is not ("naive" or "naive+https" or "naive+quic" or "hysteria2" or "hy2" or "anytls")) return null;
         try
         {
             var item = FmtHandler.ResolveConfig(scheme + link[marker..], out _);
