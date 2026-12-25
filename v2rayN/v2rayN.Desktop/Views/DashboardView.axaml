@@ -465,6 +465,31 @@
             </StackPanel>
             </Expander>
 
+            <Expander Header="Сайты и приложения" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="10">
+                    <TextBlock TextWrapping="Wrap" Text="Личные правила действуют до правил профиля. Выше — важнее. Для приложений требуется TUN. Проверка показывает расчёт без сетевого запроса." />
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <ComboBox Name="ruleType" SelectedIndex="0">
+                            <ComboBoxItem Content="Сайт" />
+                            <ComboBoxItem Content="Программа" />
+                        </ComboBox>
+                        <TextBox Name="ruleInput" Grid.Column="1" Watermark="example.org или firefox.exe" />
+                        <ComboBox Name="ruleTarget" Grid.Column="2" SelectedIndex="0">
+                            <ComboBoxItem Content="Через VPN" />
+                            <ComboBoxItem Content="Напрямую" />
+                            <ComboBoxItem Content="Блокировать" />
+                        </ComboBox>
+                    </Grid>
+                    <WrapPanel>
+                        <Button Name="saveRoute" Content="Сохранить" />
+                        <Button Name="inspectRoute" Content="Проверить маршрут" />
+                        <Button Name="removeRoute" Content="Удалить выбранное" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding StatusBarViewModel.RouteFeedback}" TextWrapping="Wrap" />
+                    <ListBox Name="personalRoutes" ItemsSource="{Binding StatusBarViewModel.UserRoutes}" MaxHeight="220" />
+                </StackPanel>
+            </Expander>
+
             <!--  Live Traffic Speed Card  -->
             <Border Classes="TropaCard">
                 <StackPanel Spacing="12">

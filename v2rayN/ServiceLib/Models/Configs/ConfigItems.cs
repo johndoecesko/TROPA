@@ -222,6 +222,7 @@ public class SystemProxyItem
 {
     public bool ResumeTun { get; set; }
     public ESysProxyType? ResumeProxy { get; set; }
+    public List<RulesItem>? QuickRoutes { get; set; }
     public bool ProMode { get; set; }
     public bool AutoFailover { get; set; }
     public int QualityProfile { get; set; }

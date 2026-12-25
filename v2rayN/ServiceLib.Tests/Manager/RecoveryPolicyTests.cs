@@ -6,6 +6,20 @@ namespace ServiceLib.Tests.Manager;
 public class RecoveryPolicyTests
 {
     [Test]
+    public async Task PersonalRoutesRespectSuffixAndTun()
+    {
+        var site = QuickRoutes.Create("Example.ORG", false, 1);
+        var app = QuickRoutes.Create("firefox.exe", true, 2);
+        var original = new RoutingItem { RuleSet = "[]" };
+        await QuickRoutes.Merge(original, [app, site], false)!.RuleNum.Should().BeEqualTo(1);
+        await QuickRoutes.Merge(original, [app, site], true)!.RuleNum.Should().BeEqualTo(2);
+        await original.RuleSet.Should().BeEqualTo("[]");
+        await (QuickRoutes.Match([site], QuickRoutes.Create("www.example.org", false, 0)) == site).Should().BeTrue();
+        await (QuickRoutes.Match([site], QuickRoutes.Create("badexample.org", false, 0)) == null).Should().BeTrue();
+        await (QuickRoutes.Match([app], app) == app).Should().BeTrue();
+    }
+
+    [Test]
     public async Task HistoryIsBoundedAndSeparatedByServer()
     {
         var policy = new RecoveryPolicy();

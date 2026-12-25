@@ -29,6 +29,42 @@ public partial class StatusBarViewModel
         PauseLabel = $"Пауза до {_resumeAt:HH:mm} · трафик идёт без VPN";
     }
 
+    [Reactive] public partial string RouteFeedback { get; set; } = "";
+    public string[] UserRoutes => (_config.SystemProxyItem.QuickRoutes ?? []).Select(QuickRoutes.Describe).ToArray();
+
+    public async Task EditRoute(string input, bool application, int action, int remove = -1)
+    {
+        try
+        {
+            var rules = (_config.SystemProxyItem.QuickRoutes ?? []).ToList();
+            if (remove >= 0)
+            {
+                if (remove >= rules.Count) return;
+                rules.RemoveAt(remove);
+            }
+            else
+            {
+                var rule = QuickRoutes.Create(input, application, Math.Max(0, action));
+                if (action < 0)
+                {
+                    var found = QuickRoutes.Match(rules, rule);
+                    RouteFeedback = application && !EnableTun ? "Для процессов требуется TUN" :
+                        found != null ? "По личным правилам · " + QuickRoutes.Describe(found) :
+                        $"Личного правила нет. Действует профиль «{ActiveRoutingName}»";
+                    return;
+                }
+                rules.RemoveAll(r => r.Remarks == rule.Remarks && (r.Process != null) == application);
+                rules.Insert(0, rule);
+            }
+            _config.SystemProxyItem.QuickRoutes = rules;
+            await ConfigTextHandler.SaveConfig();
+            this.RaisePropertyChanged(nameof(UserRoutes));
+            RouteFeedback = application && !EnableTun ? "Сохранено. Для программ включите TUN" : "Правила сохранены";
+            ReloadRequested.Publish();
+        }
+        catch (ArgumentException) { RouteFeedback = "Проверьте домен или имя программы без пути"; }
+    }
+
     public string[] QualityNames => NetworkPreferences.Names;
     [Reactive] public partial int QualityIndex { get; set; }
     [Reactive] public partial bool AdaptiveMtu { get; set; }

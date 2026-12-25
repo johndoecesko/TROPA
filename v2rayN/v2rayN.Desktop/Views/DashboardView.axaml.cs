@@ -19,6 +19,17 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
             btnQuickScan.IsVisible = false;
         }
 
+        async Task Edit(int action, int remove = -1)
+        {
+            if (ViewModel != null)
+                await ViewModel.StatusBarViewModel.EditRoute(ruleInput.Text ?? "", ruleType.SelectedIndex == 1, action, remove);
+        }
+        saveRoute.Click += async (_, _) => await Edit(ruleTarget.SelectedIndex);
+        inspectRoute.Click += async (_, _) => await Edit(-1);
+        removeRoute.Click += async (_, _) =>
+        {
+            if (personalRoutes.SelectedIndex >= 0) await Edit(-1, personalRoutes.SelectedIndex);
+        };
         rememberWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(false); };
         forgetWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(true); };
         btnChooseServer.Click += (_, _) => NavigateToServersRequested?.Invoke();
