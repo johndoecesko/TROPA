@@ -11,6 +11,9 @@ public partial class StatusBarViewModel
     private System.Threading.Timer? _timer;
     private CancellationTokenSource? _probe;
     private DateTimeOffset _next;
+    private DateTimeOffset _lastTick;
+    internal static bool WakeDetected(DateTimeOffset previous, DateTimeOffset now) =>
+        previous != default && (now < previous || now - previous > TimeSpan.FromSeconds(15));
     private int _generation;
     private bool _reloading;
     private bool _busy;
@@ -39,6 +42,7 @@ public partial class StatusBarViewModel
     private void OnNetworkChange(object? sender, EventArgs args) =>
         RxSchedulers.MainThreadScheduler.Schedule(() =>
         {
+            if (!_reloading) _recovery.Reset();
             ResetVerification();
             _next = DateTimeOffset.UtcNow.AddSeconds(1);
         });
@@ -71,6 +75,13 @@ public partial class StatusBarViewModel
 
     private async Task PollAsync(ProfilesViewModel profiles)
     {
+        var tick = DateTimeOffset.UtcNow;
+        if (WakeDetected(_lastTick, tick))
+        {
+            _recovery.Reset();
+            ResetVerification();
+        }
+        _lastTick = tick;
         if (_busy || _timer == null || _reloading || !RouteActive || !HasActiveServer ||
             _runningIndexId != _config.IndexId) return;
         var now = DateTimeOffset.UtcNow;
@@ -94,6 +105,7 @@ public partial class StatusBarViewModel
                 ? await ProbeAsync(_config.SpeedTestItem.SpeedPingTestUrl, timeout.Token) : -1;
             if (!Current()) return;
             if (!Ready) delay = -1;
+            _probe = null;
             BlConnected = delay > 0;
             ActiveServerDelay = delay;
             ConnectionFaultManager.Instance.ReportAvailability(BlConnected);
@@ -117,6 +129,7 @@ public partial class StatusBarViewModel
         }
         catch (Exception ex)
         {
+            _probe = null;
             if (Current())
             {
                 BlConnected = false;

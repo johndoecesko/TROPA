@@ -6,6 +6,15 @@ namespace ServiceLib.Tests.Manager;
 public class RecoveryPolicyTests
 {
     [Test]
+    public async Task ResumeInvalidatesOldMeasurements()
+    {
+        var now = DateTimeOffset.UtcNow;
+        await StatusBarViewModel.WakeDetected(now, now.AddMinutes(2)).Should().BeTrue();
+        await StatusBarViewModel.WakeDetected(now, now.AddSeconds(1)).Should().BeFalse();
+        await StatusBarViewModel.WakeDetected(default, now).Should().BeFalse();
+    }
+
+    [Test]
     public async Task RestoreTunPacAndCombinedModes()
     {
         await (StatusBarViewModel.ResumeProxyMode(true, ESysProxyType.ForcedClear) == null).Should().BeTrue();
