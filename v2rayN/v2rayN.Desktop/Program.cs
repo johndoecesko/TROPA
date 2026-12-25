@@ -22,12 +22,18 @@ internal class Program
                 BuildAvaloniaApp().SetupWithoutStarting();
                 var dashboard = new Views.DashboardView();
                 var backup = new Views.BackupAndRestoreView();
+                var settings = new Views.SettingsHubView();
+                settings.Measure(new Avalonia.Size(920, 720));
                 dashboard.Measure(new Avalonia.Size(920, 720));
                 backup.Measure(new Avalonia.Size(900, 600));
                 if (dashboard.FindControl<Button>("showSubscription") == null ||
                     dashboard.FindControl<TextBox>("subscriptionInput")?.PasswordChar != '●' ||
                     dashboard.FindControl<Button>("saveRoute") == null ||
                     dashboard.FindControl<Button>("checkConnection") == null ||
+                    dashboard.FindControl<Button>("connectAuto") == null ||
+                    dashboard.FindControl<Button>("cancelAuto") == null ||
+                    dashboard.FindControl<Button>("surveyPeers") == null ||
+                    settings.FindControl<Button>("portableUpdate") == null ||
                     backup.FindControl<TextBox>("copyPassword") == null)
                     throw new InvalidOperationException("Missing controls");
                 Environment.ExitCode = 0;

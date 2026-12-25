@@ -565,6 +565,8 @@ public partial class StatusBarViewModel : MyReactiveObject
     {
         if (!IsTrafficRouted)
         {
+            if (IsConnecting) return;
+            CancelSurvey();
             // Without an active server the core is not running: pointing the system proxy
             // at the local port would cut the user off from the network.
             if (await ConfigTextHandler.GetDefaultServer() == null)

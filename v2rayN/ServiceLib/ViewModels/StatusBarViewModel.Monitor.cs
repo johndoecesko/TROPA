@@ -192,6 +192,7 @@ public partial class StatusBarViewModel
         previous != default && (now < previous || now - previous > TimeSpan.FromSeconds(15));
     private int _generation;
     private int _wifiGeneration;
+    private string? _wifiKey;
     private bool _reloading;
     private bool _busy;
     private string? _loadedId;
@@ -240,13 +241,17 @@ public partial class StatusBarViewModel
         if (clear)
         {
             item.WifiProfiles = null;
+            item.WifiServers = null;
+            _wifiKey = null;
             WifiMessage = "Привязки удалены";
         }
         else
         {
             var key = await NetworkPreferences.WifiKey();
             if (key == null) { WifiMessage = "Не удалось определить Wi-Fi в Windows"; return; }
+            _wifiKey = key;
             (item.WifiProfiles ??= [])[key] = QualityIndex;
+            if (BlConnected) (item.WifiServers ??= [])[key] = _runningIndexId;
             WifiMessage = "Профиль сохранён для текущего Wi-Fi";
         }
         await ConfigTextHandler.SaveConfig();
@@ -255,11 +260,15 @@ public partial class StatusBarViewModel
     private async Task ApplyWifiAsync()
     {
         var version = ++_wifiGeneration;
+        _wifiKey = null;
         if (_config.SystemProxyItem.WifiProfiles is not { Count: > 0 }) return;
         var key = await NetworkPreferences.WifiKey();
         if (version == _wifiGeneration && key != null && _config.SystemProxyItem.WifiProfiles is { } entries &&
             entries.TryGetValue(key, out var profile) && profile >= 0 && profile < QualityNames.Length)
+        {
+            _wifiKey = key;
             QualityIndex = profile;
+        }
     }
 
     internal void BeginReload()
@@ -351,24 +360,39 @@ public partial class StatusBarViewModel
             if (!Ready) delay = -1;
             _probe = null;
             BlConnected = delay > 0;
+            if (BlConnected && _wifiKey is { } key && _config.SystemProxyItem.WifiProfiles?.ContainsKey(key) == true)
+                (_config.SystemProxyItem.WifiServers ??= [])[key] = id;
             ActiveServerDelay = delay;
             ConnectionFaultManager.Instance.ReportAvailability(BlConnected);
             _next = DateTimeOffset.UtcNow.AddSeconds(BlConnected ? NetworkPreferences.Interval(QualityIndex) : 2);
             ConnectionStateDisplay = BlConnected ? ResUI.TbConnected : "Нет ответа";
-            var step = _recovery.Observe(id, delay, DateTimeOffset.UtcNow, AutoFailover && QualityIndex != 6 && !EnableAether);
+            var step = _recovery.Observe(id, delay, DateTimeOffset.UtcNow, !SurveyBusy && AutoFailover && QualityIndex != 6 && !EnableAether);
             ProfileExManager.Instance.SaveProbes(id, _recovery.Snapshot(id), DateTimeOffset.UtcNow);
             QualityHistory = _recovery.History(id);
-            if (step == RecoveryStep.Restart)
+            if (step == RecoveryStep.Restart && !SurveyBusy)
             {
                 ConnectionStateDisplay = "Переподключение";
                 ReloadRequested.Publish();
             }
-            if (step != RecoveryStep.Switch) return;
+            if (step != RecoveryStep.Switch || SurveyBusy) return;
             var active = await ConfigDbQuery.GetProfileItem(id);
             if (active == null || string.IsNullOrWhiteSpace(active.Subid)) return;
             var candidates = await SurveyPeers(active);
             var scores = await ProfileExManager.Instance.GetProfileExs();
-            var target = _recovery.Select(active, candidates, scores, DateTimeOffset.UtcNow, CrossSubscriptions);
+            var recent = scores.Where(r => DateTimeOffset.UtcNow.ToUnixTimeSeconds() - r.ProbeTime is >= 0 and <= 1800);
+            var target = _recovery.Select(active, candidates, recent, DateTimeOffset.UtcNow, CrossSubscriptions);
+            if (target == null && Current() && AutoFailover && !SurveyBusy && QualityIndex != 6 && !EnableAether)
+            {
+                ConnectionStateDisplay = "Проверка резерва";
+                await SurveyAsync(profiles);
+                if (!Current() || !AutoFailover || BlConnected || QualityIndex == 6 || EnableAether ||
+                    !LastSurveyCompleted) return;
+                candidates = await SurveyPeers(active);
+                var refreshed = (await ProfileExManager.Instance.GetProfileExs()).Where(r =>
+                    DateTimeOffset.UtcNow.ToUnixTimeSeconds() - r.ProbeTime is >= 0 and <= 1800);
+                target = _recovery.Select(active, candidates, refreshed,
+                    DateTimeOffset.UtcNow, CrossSubscriptions);
+            }
             if (target == null || !Current() || !AutoFailover || QualityIndex == 6 || EnableAether) return;
             ConnectionStateDisplay = "Смена сервера";
             await profiles.SetDefaultServer(target);

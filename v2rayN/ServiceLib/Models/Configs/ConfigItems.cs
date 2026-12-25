@@ -229,6 +229,7 @@ public class SystemProxyItem
     public bool AutoFailover { get; set; }
     public int QualityProfile { get; set; }
     public bool AdaptiveMtu { get; set; }
+    public Dictionary<string, string>? WifiServers { get; set; }
     public Dictionary<string, int>? WifiProfiles { get; set; }
     public ESysProxyType SysProxyType { get; set; }
     public string SystemProxyExceptions { get; set; }

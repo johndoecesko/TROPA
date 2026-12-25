@@ -44,6 +44,8 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         {
             if (ViewModel != null) await ViewModel.StatusBarViewModel.PickMeasuredServer(ViewModel.ProfilesViewModel, true);
         };
+        connectAuto.Click += async (_, _) => { if (ViewModel is { } vm) await vm.StatusBarViewModel.AutoConnectAsync(vm.ProfilesViewModel); };
+        cancelAuto.Click += (_, _) => ViewModel?.StatusBarViewModel.CancelSurvey();
         surveyPeers.Click += async (_, _) => { if (ViewModel is { } vm) await vm.StatusBarViewModel.SurveyAsync(vm.ProfilesViewModel); };
         surveySpeed.Click += async (_, _) => { if (ViewModel is { } vm) await vm.StatusBarViewModel.SurveyAsync(vm.ProfilesViewModel, true); };
         stopSurvey.Click += (_, _) => ViewModel?.StatusBarViewModel.CancelSurvey();

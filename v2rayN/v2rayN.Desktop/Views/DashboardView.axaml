@@ -328,6 +328,18 @@
                     <ComboBox ItemsSource="{Binding StatusBarViewModel.QualityNames}" HorizontalAlignment="Stretch"
                         SelectedIndex="{Binding StatusBarViewModel.QualityIndex, Mode=TwoWay}" />
                     <TextBlock Text="{Binding StatusBarViewModel.ProfileHint}" TextWrapping="Wrap" />
+                    <StackPanel Spacing="6" IsVisible="{Binding !StatusBarViewModel.RouteActive}">
+                        <Button Name="connectAuto" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" FontWeight="SemiBold"
+                            IsEnabled="{Binding !StatusBarViewModel.SurveyBusy}" Padding="14,11"
+                            Content="TROPA Auto · проверить и подключить" />
+                        <TextBlock Text="{Binding StatusBarViewModel.AutoMessage}" TextWrapping="Wrap"
+                            IsVisible="{Binding StatusBarViewModel.AutoMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <WrapPanel IsVisible="{Binding StatusBarViewModel.SurveyBusy}">
+                        <Button Name="cancelAuto" Content="Остановить проверку" />
+                        <TextBlock VerticalAlignment="Center" Margin="8,0" Text="{Binding StatusBarViewModel.SurveyText}" />
+                    </WrapPanel>
                     <Expander Header="Резерв и ограничения сети" HorizontalContentAlignment="Stretch">
                     <StackPanel>
                     <CheckBox Content="Исключать Hysteria 2, Naive QUIC, TUIC, WireGuard и KCP из автоподбора"
@@ -337,7 +349,7 @@
                     <CheckBox Content="Автосмена сервера при сбое"
                         IsChecked="{Binding StatusBarViewModel.AutoFailover, Mode=TwoWay}" />
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}"
-                        Text="После трёх ошибок выбирается проверенный резерв. По умолчанию в той же подписке." />
+                        Text="После трёх ошибок TROPA проверит резерв, если нет свежих замеров. По умолчанию в той же подписке." />
                     </StackPanel>
                     </Expander>
                 </StackPanel>
@@ -390,7 +402,7 @@
             <StackPanel Spacing="12">
             <CheckBox Content="Подбирать MTU для TUN по сетевому адаптеру" IsChecked="{Binding StatusBarViewModel.AdaptiveMtu, Mode=TwoWay}" />
             <WrapPanel>
-                <Button Name="rememberWifi" Content="Запомнить профиль Wi-Fi" />
+                <Button Name="rememberWifi" Content="Запомнить режим и успешный сервер Wi-Fi" />
                 <Button Name="forgetWifi" Content="Забыть привязки" />
             </WrapPanel>
             <TextBlock Text="{Binding StatusBarViewModel.WifiMessage}" />

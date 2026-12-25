@@ -51,6 +51,15 @@ public sealed class RecoveryPolicy
             .Select(r => r.IndexId).FirstOrDefault();
     }
 
+    internal string? BestVerified(IEnumerable<ProfileExItem> rows, IReadOnlyDictionary<string, int> verified,
+        DateTimeOffset now, string? preferred)
+    {
+        return rows.Where(r => verified.TryGetValue(r.IndexId, out var ms) && ms > 0 &&
+                r.Delay > 0 && _excluded.GetValueOrDefault(r.IndexId) <= now)
+            .OrderByDescending(r => Score(r) + (r.IndexId == preferred ? .03 : 0))
+            .ThenBy(r => r.IndexId, StringComparer.Ordinal).Select(r => r.IndexId).FirstOrDefault();
+    }
+
     internal void Record(string id, int delay)
     {
         if (!_samples.TryGetValue(id, out var history)) _samples[id] = history = new();

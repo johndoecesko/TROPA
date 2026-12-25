@@ -5,6 +5,7 @@ public partial class StatusBarViewModel
     [Reactive] public partial string SurveyText { get; set; } = "Проверка отправит запрос через каждый подходящий сервер.";
     [Reactive] public partial bool SurveyBusy { get; set; }
     [Reactive] public partial string Ranking { get; set; } = "";
+    private bool LastSurveyCompleted;
     private CancellationTokenSource? _survey;
 
     [Reactive] public partial bool SkipUdp { get; set; }
@@ -35,16 +36,40 @@ public partial class StatusBarViewModel
 
     public void CancelSurvey() => _survey?.Cancel();
 
-    public async Task SurveyAsync(ProfilesViewModel profiles, bool speed = false)
+    [Reactive] public partial string AutoMessage { get; set; } = "";
+
+    public async Task AutoConnectAsync(ProfilesViewModel profiles)
     {
-        if (SurveyBusy || EnableAether) return;
+        if (SurveyBusy || IsConnecting || _reloading || RouteActive) return;
+        if (QualityIndex == 6 || EnableAether || NeedsCore)
+        {
+            AutoMessage = "Для автоподбора отключите Aether и TUN, выберите обычный режим без локального прокси и профиль кроме «Эксперт».";
+            return;
+        }
+        AutoMessage = "Проверка серверов…";
+        await SurveyAsync(profiles, connect: true);
+        AutoMessage = SurveyText;
+    }
+
+    public async Task SurveyAsync(ProfilesViewModel profiles, bool speed = false, bool connect = false)
+    {
+        if (SurveyBusy) return;
+        if (EnableAether) { SurveyText = "Проверка недоступна с активным Aether."; return; }
         SurveyBusy = true;
+        LastSurveyCompleted = false;
         using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(speed ? 15 : 3));
         _survey = limit;
         try
         {
+            var generation = _generation;
+            if (connect && _resumeAt != null)
+            {
+                _resumeAt = null;
+                PauseLabel = "";
+            }
             var active = await ConfigDbQuery.GetProfileItem(_config.IndexId);
             var peers = active == null ? [] : await SurveyPeers(active);
+            Ranking = Recommendation = "";
             if (peers.Count == 0) { SurveyText = "Выберите сервер включённой подписки."; return; }
             var completed = new ConcurrentDictionary<string, int>();
             var service = new SpeedtestService(_config, result =>
@@ -77,7 +102,43 @@ public partial class StatusBarViewModel
             Ranking = _recovery.Ranking(peers, await ProfileExManager.Instance.GetProfileExs());
             QualityHistory = _recovery.History(_runningIndexId);
             SurveyText = $"Ответили {completed.Values.Count(ms => ms > 0)} из {peers.Count} · без результата {peers.Count - completed.Count}";
-            if (_config.IndexId == active!.IndexId) await PickMeasuredServer(profiles, false);
+            if (!connect)
+            {
+                if (_config.IndexId == active!.IndexId) await PickMeasuredServer(profiles, false);
+                LastSurveyCompleted = !limit.IsCancellationRequested;
+                return;
+            }
+
+            var current = await SurveyPeers(active!);
+            var allowed = current.Where(p => completed.TryGetValue(p.IndexId, out var delay) && delay > 0)
+                .ToDictionary(p => p.IndexId, p => completed[p.IndexId]);
+            var preferred = _wifiKey == null ? null : _config.SystemProxyItem.WifiServers?.GetValueOrDefault(_wifiKey);
+            var target = _recovery.BestVerified(await ProfileExManager.Instance.GetProfileExs(), allowed, DateTimeOffset.UtcNow, preferred);
+            limit.Token.ThrowIfCancellationRequested();
+            if (target == null) { SurveyText = "Нет проверенных серверов. Проверьте сеть и подписки."; return; }
+            if (_generation != generation || _config.IndexId != active!.IndexId || QualityIndex == 6 ||
+                RouteActive || EnableAether || IsConnecting || NeedsCore || _reloading)
+            {
+                SurveyText = "Настройки или сеть изменились. Повторите автоподбор.";
+                return;
+            }
+            if (target != active.IndexId)
+            {
+                await profiles.SetDefaultServer(target);
+                await RefreshServersBiz();
+            }
+            limit.Token.ThrowIfCancellationRequested();
+            if (_config.IndexId != target || _runningIndexId != target || RouteActive || IsConnecting ||
+                EnableAether || QualityIndex == 6 || NeedsCore || _reloading)
+            {
+                SurveyText = "Выбор изменился. Автоподключение остановлено.";
+                return;
+            }
+            _resumeAt = null;
+            PauseLabel = "";
+            SurveyText = $"Выбран сервер · {TransportLabel} · {allowed[target]} мс";
+            await ToggleConnectionAsync();
+            if (!RouteActive) SurveyText = "Подключение не включено. Проверьте порт и диагностику.";
         }
         catch (OperationCanceledException) { SurveyText = "Проверка остановлена"; }
         catch (Exception) { SurveyText = "Не удалось завершить проверку. Проверьте адрес теста и ядра."; }

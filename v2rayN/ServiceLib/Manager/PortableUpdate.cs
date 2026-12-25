@@ -66,6 +66,7 @@ public sealed record PortableUpdate(Version Version, string Tag, string Digest)
         if (Directory.Exists(destination)) throw new IOException("Настройки уже существуют");
         Directory.CreateDirectory(destination);
         File.Copy(Path.Combine(source, Global.ConfigFileName), Path.Combine(destination, Global.ConfigFileName));
+        if (!File.Exists(Path.Combine(source, "guiNDB.db"))) throw new InvalidDataException("Нет базы профилей");
         using var db = new SQLite.SQLiteConnection(Path.Combine(source, "guiNDB.db"), false);
         var target = Path.Combine(destination, "guiNDB.db");
         db.Execute("VACUUM INTO ?", target);
@@ -75,13 +76,14 @@ public sealed record PortableUpdate(Version Version, string Tag, string Digest)
 
     public async Task<string> Stage(CancellationToken token)
     {
+        if (!Regex.IsMatch(Tag, @"\A[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?\z")) throw new InvalidDataException();
         if (!OperatingSystem.IsWindows() || RuntimeInformation.OSArchitecture != Architecture.X64 ||
             Environment.GetEnvironmentVariable(Global.LocalAppData) == "1") throw new NotSupportedException();
         var parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tropa", "Versions");
         Directory.CreateDirectory(parent);
         var target = Path.Combine(parent, Root);
         if (Directory.Exists(target)) throw new IOException("Версия уже распакована");
-        var work = Directory.CreateTempSubdirectory("tropa-update-");
+        var work = Directory.CreateDirectory(Path.Combine(parent, ".update-" + Guid.NewGuid().ToString("N")));
         try
         {
             var archive = Path.Combine(work.FullName, "update.zip");

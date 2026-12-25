@@ -135,4 +135,51 @@ public class AutoTests
         }
         finally { root.Delete(true); }
     }
+
+    [Test]
+    public async Task AutoUsesOnlyVerifiedCandidatesAndHonorsCooldown()
+    {
+        var policy = new RecoveryPolicy();
+        var rows = new[] { new ProfileExItem { IndexId = "a", Delay = 40 }, new ProfileExItem { IndexId = "b", Delay = 41 } };
+        var verified = new Dictionary<string, int> { ["a"] = 40, ["b"] = 41 };
+        var now = DateTimeOffset.UtcNow;
+        await policy.BestVerified(rows, verified, now, "b").Should().BeEqualTo("b");
+        verified["b"] = -1;
+        await policy.BestVerified(rows, verified, now, "b").Should().BeEqualTo("a");
+        for (var i = 0; i < 3; i++) policy.Observe("a", -1, now, true);
+        await (policy.BestVerified(rows, verified, now, null) == null).Should().BeTrue();
+        await policy.BestVerified(rows, verified, now.AddMinutes(3), null).Should().BeEqualTo("a");
+        verified.Clear();
+        await (policy.BestVerified(rows, verified, now.AddMinutes(4), null) == null).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task UpdateChecksDigestAndProhibitsBundledConfig()
+    {
+        var root = Directory.CreateTempSubdirectory("tropa-zip-");
+        try
+        {
+            var path = Path.Combine(root.FullName, "test.zip");
+            var release = new PortableUpdate(new Version(10,0,0), "10.0.0-preview.1", "invalid");
+            using (var z = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                foreach (var name in new[] { "Tropa.exe", "bin/xray/xray.exe", "bin/mihomo/mihomo.exe", "bin/sing_box/sing-box.exe" })
+                    z.CreateEntry(release.Root + "/" + name);
+            }
+            bool Rejects(PortableUpdate update)
+            {
+                try { update.Extract(path, root.FullName); return false; }
+                catch (InvalidDataException) { return true; }
+            }
+            string Digest() => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+            await Rejects(release).Should().BeTrue();
+            release = release with { Digest = Digest() };
+            release.Extract(path, root.FullName);
+            await File.Exists(Path.Combine(root.FullName, release.Root, "Tropa.exe")).Should().BeTrue();
+            using (var z = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Update))
+                z.CreateEntry(release.Root + "/guiConfigs/guiNDB.db");
+            await Rejects(release with { Digest = Digest() }).Should().BeTrue();
+        }
+        finally { root.Delete(true); }
+    }
 }
