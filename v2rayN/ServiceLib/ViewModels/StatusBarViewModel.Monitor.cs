@@ -134,9 +134,9 @@ public partial class StatusBarViewModel
             Recommendation = "Выберите обычный сервер подписки без Aether";
             return;
         }
-        var peers = await ConfigDbQuery.ProfileItems(active.Subid) ?? [];
+        var peers = await SurveyPeers(active);
         var results = await ProfileExManager.Instance.GetProfileExs();
-        var target = _recovery.Select(active, peers, results, DateTimeOffset.UtcNow);
+        var target = _recovery.Select(active, peers, results, DateTimeOffset.UtcNow, CrossSubscriptions);
         if (generation != _generation || _config.IndexId != active.IndexId) return;
         var peer = peers.FirstOrDefault(x => x.IndexId == target);
         if (target == null || peer == null)
@@ -338,9 +338,9 @@ public partial class StatusBarViewModel
             if (step != RecoveryStep.Switch) return;
             var active = await ConfigDbQuery.GetProfileItem(id);
             if (active == null || string.IsNullOrWhiteSpace(active.Subid)) return;
-            var candidates = await ConfigDbQuery.ProfileItems(active.Subid);
-            var target = _recovery.Select(active, candidates ?? [],
-                await ProfileExManager.Instance.GetProfileExs(), DateTimeOffset.UtcNow);
+            var candidates = await SurveyPeers(active);
+            var scores = await ProfileExManager.Instance.GetProfileExs();
+            var target = _recovery.Select(active, candidates, scores, DateTimeOffset.UtcNow, CrossSubscriptions);
             if (target == null || !Current() || !AutoFailover || QualityIndex == 6 || EnableAether) return;
             ConnectionStateDisplay = "Смена сервера";
             await profiles.SetDefaultServer(target);

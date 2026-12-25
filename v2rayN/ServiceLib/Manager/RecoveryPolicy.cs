@@ -39,11 +39,11 @@ public sealed class RecoveryPolicy
     }
 
     public string? Select(ProfileItem active, IEnumerable<ProfileItem> profiles,
-        IEnumerable<ProfileExItem> results, DateTimeOffset now)
+        IEnumerable<ProfileExItem> results, DateTimeOffset now, bool cross = false)
     {
         if (string.IsNullOrWhiteSpace(active.Subid) || active.IsComplex() ||
             active.Remarks == AetherManager.ProfileRemarks) return null;
-        var eligible = profiles.Where(p => p.IndexId != active.IndexId && p.Subid == active.Subid &&
+        var eligible = profiles.Where(p => p.IndexId != active.IndexId && (p.Subid == active.Subid || (cross && p.IsSub && !string.IsNullOrEmpty(p.Subid))) &&
             !p.IsComplex() && p.Remarks != AetherManager.ProfileRemarks &&
             _excluded.GetValueOrDefault(p.IndexId) <= now).Select(p => p.IndexId).ToHashSet();
         return results.Where(r => r.Delay > 0 && eligible.Contains(r.IndexId))

@@ -12,12 +12,19 @@ public partial class StatusBarViewModel
         !string.IsNullOrWhiteSpace(item.Address) && item.Address is not ("0.0.0.0" or "::") &&
         item.Remarks != AetherManager.ProfileRemarks;
 
+    [Reactive] public partial bool CrossSubscriptions { get; set; }
+
+    internal static List<ProfileItem> ScopePeers(IEnumerable<ProfileItem> peers, HashSet<string> enabled, string current, bool cross) =>
+        peers.Where(p => CanSurvey(p) && !string.IsNullOrEmpty(p.Subid) && enabled.Contains(p.Subid) &&
+            (cross || p.Subid == current)).ToList();
+
     private async Task<List<ProfileItem>> SurveyPeers(ProfileItem active)
     {
         if (string.IsNullOrEmpty(active.Subid)) return [];
-        var group = await ConfigDbQuery.GetSubItem(active.Subid);
-        if (group?.Enabled != true) return [];
-        return (await ConfigDbQuery.ProfileItems(active.Subid) ?? []).Where(CanSurvey).ToList();
+        var cross = CrossSubscriptions;
+        var enabled = (await ConfigDbQuery.SubItems() ?? []).Where(g => g.Enabled).Select(g => g.Id).ToHashSet();
+        var peers = await ConfigDbQuery.ProfileItems(cross ? "" : active.Subid);
+        return ScopePeers(peers ?? [], enabled, active.Subid, cross && CrossSubscriptions);
     }
 
     public void CancelSurvey() => _survey?.Cancel();

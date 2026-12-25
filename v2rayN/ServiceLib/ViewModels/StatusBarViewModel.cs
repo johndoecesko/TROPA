@@ -265,6 +265,14 @@ public partial class StatusBarViewModel : MyReactiveObject
             await ConfigTextHandler.SaveConfig();
             if (EnableTun) ReloadRequested.Publish();
         });
+        CrossSubscriptions = _config.SystemProxyItem.CrossSubscriptions;
+        this.WhenAnyValue(x => x.CrossSubscriptions).Skip(1).SubscribeAsync(async value =>
+        {
+            CancelSurvey();
+            Recommendation = Ranking = "";
+            _config.SystemProxyItem.CrossSubscriptions = value;
+            await ConfigTextHandler.SaveConfig();
+        });
         AutoFailover = _config.SystemProxyItem.AutoFailover;
         this.WhenAnyValue(x => x.AutoFailover).Skip(1).SubscribeAsync(async value =>
         {

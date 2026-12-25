@@ -224,6 +224,7 @@ public class SystemProxyItem
     public ESysProxyType? ResumeProxy { get; set; }
     public List<RulesItem>? QuickRoutes { get; set; }
     public bool ProMode { get; set; }
+    public bool CrossSubscriptions { get; set; }
     public bool AutoFailover { get; set; }
     public int QualityProfile { get; set; }
     public bool AdaptiveMtu { get; set; }

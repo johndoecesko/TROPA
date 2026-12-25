@@ -302,10 +302,12 @@
                     <ComboBox ItemsSource="{Binding StatusBarViewModel.QualityNames}" HorizontalAlignment="Stretch"
                         SelectedIndex="{Binding StatusBarViewModel.QualityIndex, Mode=TwoWay}" />
                     <TextBlock Text="{Binding StatusBarViewModel.ProfileHint}" TextWrapping="Wrap" />
+                    <CheckBox Content="Разрешить проверку и резерв из других включённых подписок"
+                        IsChecked="{Binding StatusBarViewModel.CrossSubscriptions, Mode=TwoWay}" />
                     <CheckBox Content="Автосмена сервера при сбое"
                         IsChecked="{Binding StatusBarViewModel.AutoFailover, Mode=TwoWay}" />
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}"
-                        Text="После трёх ошибок — резерв из той же подписки. Сначала измерьте задержку серверов." />
+                        Text="После трёх ошибок выбирается проверенный резерв. По умолчанию в той же подписке." />
                 </StackPanel>
             </Border>
             <Expander Header="Быстрый выбор сервера" HorizontalContentAlignment="Stretch">

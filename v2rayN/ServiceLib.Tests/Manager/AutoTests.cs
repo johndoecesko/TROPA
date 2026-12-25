@@ -40,4 +40,18 @@ public class AutoTests
         stale.Restore([row], now.AddDays(2));
         await stale.Snapshot("a").Should().BeEqualTo("");
     }
+
+    [Test]
+    public async Task OptInDoesNotEnableDisabledGroups()
+    {
+        var peers = new[] { "one", "two", "off" }.Select(id => new ProfileItem
+            { IndexId = id, Subid = id, Address = "example.org", Port = 443, ConfigType = EConfigType.VLESS, IsSub = true }).ToList();
+        var allowed = StatusBarViewModel.ScopePeers(peers, ["one", "two"], "one", true);
+        await allowed.Count.Should().BeEqualTo(2);
+        await StatusBarViewModel.ScopePeers(peers, ["one", "two"], "one", false).Count.Should().BeEqualTo(1);
+        var results = new [] { new ProfileExItem { IndexId = "two", Delay = 40 }, new ProfileExItem { IndexId = "off", Delay = 1 } };
+        var policy = new RecoveryPolicy();
+        await policy.Select(peers[0], allowed, results, DateTimeOffset.UtcNow, true).Should().BeEqualTo("two");
+        await (policy.Select(peers[0], allowed, results, DateTimeOffset.UtcNow) == null).Should().BeTrue();
+    }
 }
