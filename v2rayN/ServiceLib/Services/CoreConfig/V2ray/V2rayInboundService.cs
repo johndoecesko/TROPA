@@ -63,7 +63,7 @@ public partial class CoreConfigV2rayService
                     JsonUtils.Deserialize<Inbounds4Ray>(EmbedUtils.GetEmbedText(Global.V2raySampleTunInbound)) ??
                     new Inbounds4Ray();
                 tunInbound.settings.name = context.IsMacOS ? $"utun{Random.Shared.Next(99)}" : "xray_tun";
-                tunInbound.settings.MTU = _config.TunModeItem.Mtu;
+                tunInbound.settings.MTU = NetworkPreferences.EffectiveMtu(_config);
 
                 var address = _config.TunModeItem.IPv4Address.NullIfEmpty() ?? Global.TunIPv4Address.First();
                 tunInbound.settings.gateway = [address];

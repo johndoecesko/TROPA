@@ -64,7 +64,7 @@ public partial class CoreConfigSingboxService
 
                 var tunInbound = JsonUtils.Deserialize<Inbound4Sbox>(EmbedUtils.GetEmbedText(Global.TunSingboxInboundFileName)) ?? new Inbound4Sbox { };
                 tunInbound.interface_name = context.IsMacOS ? null : "singbox_tun";
-                tunInbound.mtu = _config.TunModeItem.Mtu;
+                tunInbound.mtu = NetworkPreferences.EffectiveMtu(_config);
                 tunInbound.auto_route = _config.TunModeItem.AutoRoute;
                 tunInbound.strict_route = _config.TunModeItem.StrictRoute;
                 tunInbound.stack = _config.TunModeItem.Stack;

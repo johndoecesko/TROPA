@@ -6,6 +6,21 @@ public partial class StatusBarViewModel
     [Reactive] public partial bool RouteActive { get; set; }
     [Reactive] public partial string RouteDescription { get; set; } = "Выберите режим подключения";
 
+    public string[] QualityNames => NetworkPreferences.Names;
+    [Reactive] public partial int QualityIndex { get; set; }
+    [Reactive] public partial bool AdaptiveMtu { get; set; }
+    [Reactive] public partial string WifiMessage { get; set; } = "";
+    public string ProfileHint => QualityIndex switch
+    {
+        1 => "Приоритет скорости при выборе резерва",
+        2 => "Приоритет доступности и ровной задержки",
+        3 => "Приоритет низкой задержки и джиттера",
+        4 => "Приоритет стабильности. Проверьте TUN, маршруты и Kill Switch отдельно.",
+        5 => "Проверка раз в 30 секунд",
+        6 => "Ручной выбор сервера. Автосмена отключена.",
+        _ => "Сбалансированный выбор резерва"
+    };
+
     private readonly RecoveryPolicy _recovery = new();
     private (string, bool, bool, bool) _route;
     private System.Threading.Timer? _timer;
@@ -25,6 +40,7 @@ public partial class StatusBarViewModel
     internal void StartMonitor(ProfilesViewModel profiles)
     {
         if (_timer != null) return;
+        _ = ApplyWifiAsync();
         _timer = new System.Threading.Timer(state =>
             RxSchedulers.MainThreadScheduler.Schedule(() => { _ = PollAsync(profiles); }),
             null, 1000, 1000);
@@ -42,10 +58,41 @@ public partial class StatusBarViewModel
     private void OnNetworkChange(object? sender, EventArgs args) =>
         RxSchedulers.MainThreadScheduler.Schedule(() =>
         {
-            if (!_reloading) _recovery.Reset();
+            if (!_reloading)
+            {
+                _recovery.Reset();
+                _ = ApplyWifiAsync();
+            }
             ResetVerification();
             _next = DateTimeOffset.UtcNow.AddSeconds(1);
         });
+
+    public async Task RememberWifiAsync(bool clear)
+    {
+        var item = _config.SystemProxyItem;
+        if (clear)
+        {
+            item.WifiProfiles = null;
+            WifiMessage = "Привязки удалены";
+        }
+        else
+        {
+            var key = await NetworkPreferences.WifiKey();
+            if (key == null) { WifiMessage = "Не удалось определить Wi-Fi в Windows"; return; }
+            (item.WifiProfiles ??= [])[key] = QualityIndex;
+            WifiMessage = "Профиль сохранён для текущего Wi-Fi";
+        }
+        await ConfigTextHandler.SaveConfig();
+    }
+
+    private async Task ApplyWifiAsync()
+    {
+        if (_config.SystemProxyItem.WifiProfiles is not { Count: > 0 }) return;
+        var key = await NetworkPreferences.WifiKey();
+        if (key != null && _config.SystemProxyItem.WifiProfiles is { } entries &&
+            entries.TryGetValue(key, out var profile) && profile >= 0 && profile < QualityNames.Length)
+            QualityIndex = profile;
+    }
 
     internal void BeginReload()
     {
@@ -109,9 +156,9 @@ public partial class StatusBarViewModel
             BlConnected = delay > 0;
             ActiveServerDelay = delay;
             ConnectionFaultManager.Instance.ReportAvailability(BlConnected);
-            _next = DateTimeOffset.UtcNow.AddSeconds(BlConnected ? 8 : 2);
+            _next = DateTimeOffset.UtcNow.AddSeconds(BlConnected ? NetworkPreferences.Interval(QualityIndex) : 2);
             ConnectionStateDisplay = BlConnected ? ResUI.TbConnected : "Нет ответа";
-            var step = _recovery.Observe(id, delay, DateTimeOffset.UtcNow, AutoFailover && !EnableAether);
+            var step = _recovery.Observe(id, delay, DateTimeOffset.UtcNow, AutoFailover && QualityIndex != 6 && !EnableAether);
             if (step == RecoveryStep.Restart)
             {
                 ConnectionStateDisplay = "Переподключение";

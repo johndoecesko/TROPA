@@ -9,6 +9,7 @@ public sealed class RecoveryPolicy
     private readonly Dictionary<string, Queue<int>> _samples = [];
     private DateTimeOffset _lastRestart;
     private DateTimeOffset _lastSwitch;
+    public int Profile { get; set; }
     public int Failures { get; private set; }
 
     public void Reset() => Failures = 0;
@@ -60,7 +61,15 @@ public sealed class RecoveryPolicy
         var latency = good.Length > 0 ? good.Average() : result.Delay;
         var jitter = good.Length > 1 ? good.Zip(good.Skip(1), (a,b) => Math.Abs(a-b)).Average() : 0;
         var speed = Math.Max(0, (double)result.Speed);
-        return 0.45 * reliability + 0.30 / (1 + latency / 150) +
-            0.15 * speed / (speed + 10) + 0.10 / (1 + jitter / 50);
+        var fast = speed / (speed + 10);
+        var quick = 1 / (1 + latency / 150);
+        var stable = 1 / (1 + jitter / 50);
+        return Profile switch
+        {
+            1 => .5 * fast + .3 * reliability + .2 * quick,
+            2 or 4 => .65 * reliability + .25 * stable + .1 * quick,
+            3 => .4 * quick + .35 * stable + .25 * reliability,
+            _ => .45 * reliability + .30 * quick + .15 * fast + .10 * stable
+        };
     }
 }

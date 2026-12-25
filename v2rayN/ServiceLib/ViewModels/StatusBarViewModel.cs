@@ -240,6 +240,21 @@ public partial class StatusBarViewModel : MyReactiveObject
             .Where(y => y != null && !y.Remarks.IsNullOrEmpty())
             .SubscribeAsync(async _ => await RoutingSelectedChangedAsync());
 
+        QualityIndex = _recovery.Profile = Math.Clamp(_config.SystemProxyItem.QualityProfile, 0, QualityNames.Length - 1);
+        AdaptiveMtu = _config.SystemProxyItem.AdaptiveMtu;
+        this.WhenAnyValue(x => x.QualityIndex).Skip(1).Where(i => i >= 0 && i < QualityNames.Length)
+            .SubscribeAsync(async i =>
+            {
+                _config.SystemProxyItem.QualityProfile = _recovery.Profile = i;
+                this.RaisePropertyChanged(nameof(ProfileHint));
+                await ConfigTextHandler.SaveConfig();
+            });
+        this.WhenAnyValue(x => x.AdaptiveMtu).Skip(1).SubscribeAsync(async value =>
+        {
+            _config.SystemProxyItem.AdaptiveMtu = value;
+            await ConfigTextHandler.SaveConfig();
+            if (EnableTun) ReloadRequested.Publish();
+        });
         AutoFailover = _config.SystemProxyItem.AutoFailover;
         this.WhenAnyValue(x => x.AutoFailover).Skip(1).SubscribeAsync(async value =>
         {

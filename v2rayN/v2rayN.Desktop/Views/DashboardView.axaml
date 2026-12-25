@@ -267,6 +267,9 @@
                         TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableKillSwitch}" />
                     <TextBlock Text="Активен резервный канал Aether"
                         TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableAether}" />
+                    <ComboBox ItemsSource="{Binding StatusBarViewModel.QualityNames}" HorizontalAlignment="Stretch"
+                        SelectedIndex="{Binding StatusBarViewModel.QualityIndex, Mode=TwoWay}" />
+                    <TextBlock Text="{Binding StatusBarViewModel.ProfileHint}" TextWrapping="Wrap" />
                     <CheckBox Content="Автосмена сервера при сбое"
                         IsChecked="{Binding StatusBarViewModel.AutoFailover, Mode=TwoWay}" />
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}"
@@ -275,6 +278,12 @@
             </Border>
             <Expander Header="Режим, маршруты и защита" HorizontalContentAlignment="Stretch">
             <StackPanel Spacing="12">
+            <CheckBox Content="Подбирать MTU для TUN по сетевому адаптеру" IsChecked="{Binding StatusBarViewModel.AdaptiveMtu, Mode=TwoWay}" />
+            <WrapPanel>
+                <Button Name="rememberWifi" Content="Запомнить профиль Wi-Fi" />
+                <Button Name="forgetWifi" Content="Забыть привязки" />
+            </WrapPanel>
+            <TextBlock Text="{Binding StatusBarViewModel.WifiMessage}" />
             <!--  2x2 Mode Controls Grid  -->
             <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
                 <!--  System Proxy  -->

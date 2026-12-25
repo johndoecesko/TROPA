@@ -6,6 +6,16 @@ namespace ServiceLib.Tests.Manager;
 public class RecoveryPolicyTests
 {
     [Test]
+    public async Task NetworkModesRespectBounds()
+    {
+        await NetworkPreferences.Mtu(1500).Should().BeEqualTo(1400);
+        await NetworkPreferences.Mtu(1280).Should().BeEqualTo(1280);
+        await NetworkPreferences.Mtu(9000).Should().BeEqualTo(1420);
+        await NetworkPreferences.Interval(5).Should().BeEqualTo(30);
+        await NetworkPreferences.Interval(3).Should().BeEqualTo(5);
+    }
+
+    [Test]
     public async Task ResumeInvalidatesOldMeasurements()
     {
         var now = DateTimeOffset.UtcNow;

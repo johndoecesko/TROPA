@@ -19,6 +19,8 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
             btnQuickScan.IsVisible = false;
         }
 
+        rememberWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(false); };
+        forgetWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(true); };
         btnChooseServer.Click += (_, _) => NavigateToServersRequested?.Invoke();
         btnFaultOtherServer.Click += (_, _) => NavigateToServersRequested?.Invoke();
         btnFaultLogs.Click += (_, _) => NavigateToLogsRequested?.Invoke();
