@@ -14,6 +14,29 @@ public partial class SettingsHubView : ReactiveUserControl<MainWindowViewModel>
     public SettingsHubView()
     {
         InitializeComponent();
+        CancellationTokenSource? active = null;
+        cancelUpdate.Click += (_, _) => active?.Cancel();
+        portableUpdate.Click += async (_, _) =>
+        {
+            if (active != null) return;
+            active = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+            portableUpdate.IsEnabled = false;
+            cancelUpdate.IsVisible = true;
+            updateNote.Text = "Проверяем выпуски на GitHub…";
+            try
+            {
+                var next = await ServiceLib.Manager.PortableUpdate.Check(active.Token);
+                if (next == null) { updateNote.Text = "Новых сборок Windows x64 не найдено."; return; }
+                if (await v2rayN.Desktop.Common.UI.ShowYesNo($"Скачать {next.Tag} в отдельную папку и перенести настройки, подписки и серверы? Архив без отдельной подписи. Будет проверена сумма SHA-256 с GitHub.") != v2rayN.Desktop.Common.ButtonResult.Yes)
+                { updateNote.Text = "Обновление отменено"; return; }
+                updateNote.Text = "Загружаем архив и проверяем SHA-256…";
+                var path = await next.Stage(active.Token);
+                updateNote.Text = $"Обновление готово. Закройте TROPA и запустите Tropa.exe из папки {path}";
+            }
+            catch (OperationCanceledException) { updateNote.Text = "Загрузка прервана"; }
+            catch (Exception) { updateNote.Text = "Обновление не установлено. Проверьте сеть, свободное место, состояние Kill Switch и наличие папки этой версии."; }
+            finally { active.Dispose(); active = null; portableUpdate.IsEnabled = true; cancelUpdate.IsVisible = false; }
+        };
 
         cmbCurrentTheme.ItemsSource = Utils.GetEnumNames<ETheme>();
         cmbCurrentFontSize.ItemsSource = Enumerable.Range(Global.MinFontSize, Global.MinFontSizeCount).ToList();

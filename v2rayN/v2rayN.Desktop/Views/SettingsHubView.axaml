@@ -143,6 +143,10 @@
                             Classes="QuickAction"
                             Content="{x:Static resx:ResUI.menuSettingsBackup}" />
                         <Button
+                            x:Name="portableUpdate" Classes="QuickAction" Margin="0,0,8,8"
+                            Content="Обновить TROPA Preview" IsVisible="{Binding BlIsWindows}" />
+                        <Button x:Name="cancelUpdate" Content="Отменить загрузку" IsVisible="False" />
+                        <Button
                             x:Name="btnCheckUpdate"
                             Margin="0,0,8,8"
                             Classes="QuickAction"
@@ -176,6 +180,7 @@
                             Command="{Binding ClearServerStatisticsCmd}"
                             Content="{x:Static resx:ResUI.menuClearServerStatistics}" />
                     </WrapPanel>
+                    <SelectableTextBlock Name="updateNote" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 

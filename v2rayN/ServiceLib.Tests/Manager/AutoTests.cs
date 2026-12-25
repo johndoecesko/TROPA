@@ -91,4 +91,15 @@ public class AutoTests
         await SysProxyHandler.MatchesRoute(ESysProxyType.Pac, false, null, "http://127.0.0.1:1/pac?t=2", expected, 1).Should().BeTrue();
         await SysProxyHandler.MatchesRoute(ESysProxyType.Pac, false, null, "http://127.0.0.1:11/pac?t=2", expected, 1).Should().BeFalse();
     }
+
+    [Test]
+    public async Task UpdateRequiresPublishedNewVersionWithDigest()
+    {
+        var data = """[{"draft":false,"tag_name":"10.0.0-preview.1","assets":[{"name":"Tropa-10.0.0-preview.1-win-x64.zip","digest":"sha256:HASH"}]}]""";
+        using var valid = System.Text.Json.JsonDocument.Parse(data.Replace("HASH", new string('a',64)));
+        using var invalid = System.Text.Json.JsonDocument.Parse(data);
+        await PortableUpdate.Find(valid.RootElement, new Version(9,8,0))!.Tag.Should().BeEqualTo("10.0.0-preview.1");
+        await (PortableUpdate.Find(valid.RootElement, new Version(10,0,0)) == null).Should().BeTrue();
+        await (PortableUpdate.Find(invalid.RootElement, new Version(9,8,0)) == null).Should().BeTrue();
+    }
 }
