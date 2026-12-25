@@ -102,4 +102,37 @@ public class AutoTests
         await (PortableUpdate.Find(valid.RootElement, new Version(10,0,0)) == null).Should().BeTrue();
         await (PortableUpdate.Find(invalid.RootElement, new Version(9,8,0)) == null).Should().BeTrue();
     }
+
+    [Test]
+    public async Task RankingUnderLoad()
+    {
+        var policy = new RecoveryPolicy();
+        var peers = Enumerable.Range(1, 2000).Select(i => new ProfileItem { IndexId = i.ToString(), Remarks = $"server-{i}", Network = "xhttp", ConfigType = EConfigType.VLESS, StreamSecurity = "tls" }).ToArray();
+        foreach (var p in peers)
+            for (int i = 0; i < 50; i++) policy.Record(p.IndexId, i % 3 == 0 ? -1 : i);
+        var top = policy.Ranking(peers, peers.Select(p => new ProfileExItem { IndexId = p.IndexId, Delay = 100 }));
+        await top.Split(Environment.NewLine).Length.Should().BeEqualTo(5);
+        await StatusBarViewModel.DescribeTransport(peers[0]).Should().BeEqualTo("VLESS · XHTTP · TLS");
+    }
+
+    [Test]
+    public async Task StagedUpdateKeepsPrivateSettingsOutsideTheArchive()
+    {
+        var root = Directory.CreateTempSubdirectory("tropa-transfer-test-");
+        try
+        {
+            var source = root.CreateSubdirectory("old").FullName;
+            File.WriteAllText(Path.Combine(source, Global.ConfigFileName), """{"IndexId":"one"}""");
+            using var db = new SQLite.SQLiteConnection(Path.Combine(source, "guiNDB.db"), false);
+            db.Execute("CREATE TABLE SubItem(Id TEXT)");
+            db.Execute("INSERT INTO SubItem VALUES ('one')");
+            var dest = Path.Combine(root.FullName, "new");
+            PortableUpdate.CopySettings(source, dest);
+            db.Execute("DELETE FROM SubItem");
+            using var snapshot = new SQLite.SQLiteConnection(Path.Combine(dest, "guiNDB.db"), false);
+            await snapshot.ExecuteScalar<string>("SELECT Id FROM SubItem").Should().BeEqualTo("one");
+            await File.ReadAllText(Path.Combine(dest, Global.ConfigFileName)).Contains("one").Should().BeTrue();
+        }
+        finally { root.Delete(true); }
+    }
 }

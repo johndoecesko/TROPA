@@ -121,8 +121,8 @@
                         Grid.Column="1"
                         VerticalAlignment="Center"
                         Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Border x:Name="badgeConnection" Classes="StatusPill">
+                        <WrapPanel Orientation="Horizontal">
+                            <Border Margin="0,0,6,4" x:Name="badgeConnection" Classes="StatusPill">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Ellipse
                                         x:Name="dotConnected"
@@ -177,7 +177,7 @@
                                 </Border.Styles>
                                 <TextBlock Text="{Binding StatusBarViewModel.ActiveSubscriptionDisplay}" />
                             </Border>
-                        </StackPanel>
+                        </WrapPanel>
 
                         <Border
                             Background="{DynamicResource TropaCardAltBg}"
@@ -303,8 +303,24 @@
 
             <Border Classes="TropaCard">
                 <StackPanel Spacing="8">
-                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap"
-                        Text="{Binding StatusBarViewModel.RouteDescription}" />
+                    <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="10">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Протокол и транспорт" Foreground="{DynamicResource TropaSubtleTextBrush}" />
+                            <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StatusBarViewModel.TransportLabel}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="Задержка" Foreground="{DynamicResource TropaSubtleTextBrush}" />
+                            <TextBlock FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TropaPrimaryBrush}" Text="{Binding StatusBarViewModel.LatencyLabel}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="5">
+                            <TextBlock Text="Серверы / подписки" TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}" />
+                            <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding StatusBarViewModel.LibraryLabel}" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding StatusBarViewModel.SpeedProxyDisplay}" IsVisible="{Binding StatusBarViewModel.BlConnected}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding StatusBarViewModel.QualityHistory}" TextWrapping="Wrap" />
+                    <Separator />
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StatusBarViewModel.RouteDescription}" />
                     <TextBlock Text="Kill Switch включён · действуют исключения Windows"
                         TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableKillSwitch}" />
                     <TextBlock Text="Активен резервный канал Aether"
@@ -312,6 +328,8 @@
                     <ComboBox ItemsSource="{Binding StatusBarViewModel.QualityNames}" HorizontalAlignment="Stretch"
                         SelectedIndex="{Binding StatusBarViewModel.QualityIndex, Mode=TwoWay}" />
                     <TextBlock Text="{Binding StatusBarViewModel.ProfileHint}" TextWrapping="Wrap" />
+                    <Expander Header="Резерв и ограничения сети" HorizontalContentAlignment="Stretch">
+                    <StackPanel>
                     <CheckBox Content="Исключать Hysteria 2, Naive QUIC, TUIC, WireGuard и KCP из автоподбора"
                         IsChecked="{Binding StatusBarViewModel.SkipUdp, Mode=TwoWay}" />
                     <CheckBox Content="Разрешить проверку и резерв из других включённых подписок"
@@ -320,6 +338,8 @@
                         IsChecked="{Binding StatusBarViewModel.AutoFailover, Mode=TwoWay}" />
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}"
                         Text="После трёх ошибок выбирается проверенный резерв. По умолчанию в той же подписке." />
+                    </StackPanel>
+                    </Expander>
                 </StackPanel>
             </Border>
             <Expander Header="Быстрый выбор сервера" HorizontalContentAlignment="Stretch">
@@ -360,7 +380,7 @@
             <Border Classes="TropaCard" IsVisible="{Binding StatusBarViewModel.ProMode}">
                 <StackPanel Spacing="6">
                     <TextBlock Text="Задержка · последние 20 проверок" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding StatusBarViewModel.QualityHistory}" TextWrapping="Wrap" Foreground="{DynamicResource TropaCyanBrush}" />
+
                     <TextBlock Text="Высокая полоса — долгая задержка, × — нет ответа" TextWrapping="Wrap" />
                     <Button Command="{Binding StatusBarViewModel.PauseFifteen}" Content="Пауза без VPN на 15 минут" />
                 </StackPanel>

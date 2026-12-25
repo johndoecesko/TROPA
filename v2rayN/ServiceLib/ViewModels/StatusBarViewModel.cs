@@ -281,6 +281,7 @@ public partial class StatusBarViewModel : MyReactiveObject
             _config.SystemProxyItem.CrossSubscriptions = value;
             await ConfigTextHandler.SaveConfig();
         });
+        this.WhenAnyValue(x => x.ActiveServerDelay).Subscribe(ms => LatencyLabel = ms > 0 ? $"{ms} мс" : "—");
         AutoFailover = _config.SystemProxyItem.AutoFailover;
         this.WhenAnyValue(x => x.AutoFailover).Skip(1).SubscribeAsync(async value =>
         {
@@ -459,6 +460,10 @@ public partial class StatusBarViewModel : MyReactiveObject
             _runningServerName = string.Empty;
             _runningIndexId = string.Empty;
         }
+        TransportLabel = DescribeTransport(running);
+        var count = await SQLiteHelper.Instance.TableAsync<ProfileItem>().CountAsync();
+        var groups = await SQLiteHelper.Instance.TableAsync<SubItem>().Where(g => g.Url != null && g.Url != "").CountAsync();
+        LibraryLabel = $"{count} / {groups}";
         await UpdateActiveSubscriptionInfo(running);
         ActiveServerDelay = ProfileExManager.Instance.GetTestDelay(_runningIndexId);
         UpdateConnectionState();

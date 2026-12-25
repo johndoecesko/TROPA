@@ -2,7 +2,7 @@ namespace ServiceLib.Manager;
 
 public static class NetworkPreferences
 {
-    public static readonly string[] Names = ["Автоматический", "Скорость", "Стабильный", "Игровой", "Публичный Wi-Fi", "Экономичный", "Свой"];
+    public static readonly string[] Names = ["Авто", "Скорость", "Стабильность", "Игры", "Публичный Wi-Fi", "Экономичный", "Эксперт"];
     public static int Interval(int mode) => mode switch { 2 or 3 => 5, 5 => 30, _ => 8 };
     public static int Mtu(int link) => Math.Clamp(link - 100, 1280, 1420);
 

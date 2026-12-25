@@ -4,6 +4,19 @@ public partial class StatusBarViewModel
 {
     [Reactive] public partial bool AutoFailover { get; set; }
     [Reactive] public partial bool RouteActive { get; set; }
+    [Reactive] public partial string TransportLabel { get; set; } = "—";
+    [Reactive] public partial string LibraryLabel { get; set; } = "—";
+    [Reactive] public partial string LatencyLabel { get; set; } = "—";
+
+    internal static string DescribeTransport(ProfileItem? server)
+    {
+        if (server == null) return "Не выбран";
+        var transport = server.ConfigType == EConfigType.Naive
+            ? RequiresUdp(server) ? "QUIC" : "HTTPS" : server.Network == "raw" ? "TCP" : server.Network;
+        return string.Join(" · ", new[] { server.ConfigType.ToString(), transport, server.StreamSecurity }
+            .Where(s => !string.IsNullOrWhiteSpace(s) && s != "none").Select(s => s!.ToUpperInvariant()));
+    }
+
     [Reactive] public partial string RouteDescription { get; set; } = "Выберите режим подключения";
 
     [Reactive] public partial bool ProMode { get; set; }
