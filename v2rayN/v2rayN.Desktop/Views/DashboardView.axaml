@@ -56,15 +56,15 @@
                         <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FontSize="17" Text="Ссылка на подписку" />
                         <Button Grid.Column="1" Name="closeSubscription" Content="Закрыть" />
                     </Grid>
-                    <TextBlock TextWrapping="Wrap" Text="Скопируйте ссылку у провайдера. Tropa загрузит серверы и сохранит подписку для обновлений." />
+                    <TextBlock TextWrapping="Wrap" Text="Скопируйте ссылку у провайдера и нажмите «Вставить и загрузить». Tropa сохранит подписку для обновлений." />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <TextBox Name="subscriptionInput" PasswordChar="●" PlaceholderText="https://…" MaxLength="16384"
                             AutomationProperties.Name="Ссылка на подписку" />
-                        <Button Grid.Column="1" Name="pasteSubscription" Content="Вставить" />
+                        <Button Grid.Column="1" Name="pasteSubscription" Content="Вставить и загрузить" FontWeight="SemiBold" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" />
                     </Grid>
                     <TextBlock Name="subscriptionResult" TextWrapping="Wrap" Foreground="{DynamicResource TropaTitleTextBrush}" />
                     <WrapPanel>
-                        <Button Name="importSubscription" Content="Добавить и загрузить серверы" Padding="14,9" />
+                        <Button Name="importSubscription" IsVisible="False" Content="Загрузить серверы" FontWeight="SemiBold" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" Padding="14,9" />
                         <Button Name="cancelSubscription" IsVisible="False" Content="Отменить" />
                         <Button Name="openImported" IsVisible="False" Content="Выбрать сервер" />
                     </WrapPanel>

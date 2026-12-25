@@ -703,6 +703,13 @@ public partial class MainWindowViewModel : MyReactiveObject
                 NoticeManager.Instance.EnqueueWarning(result.Message);
                 return result;
             }
+            var current = await ConfigDbQuery.GetProfileItem(_config.IndexId);
+            if (current == null || (!StatusBarViewModel.EnableAether && current.Remarks == AetherManager.ProfileRemarks && current.Address == "127.0.0.1"))
+            {
+                var profiles = await ConfigDbQuery.ProfileItems(result.Group);
+                var first = profiles?.FirstOrDefault(p => p.IsSub);
+                if (first != null) await ConfigTextHandler.SetDefaultServerIndex(first.IndexId);
+            }
             _config.SubIndexId = result.Group;
             ProfilesViewModel.ServerFilter = "";
             await RefreshSubscriptions();

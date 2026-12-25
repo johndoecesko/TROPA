@@ -108,19 +108,25 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
                 if (TopLevel.GetTopLevel(this) is not Window owner) return;
                 var text = await v2rayN.Desktop.Common.AvaUtils.GetClipboardData(owner);
                 if (active != null || !subscriptionPanel.IsVisible) return;
-                subscriptionInput.Text = text?.Trim() ?? "";
-                subscriptionResult.Text = string.IsNullOrWhiteSpace(text) ? "В буфере обмена нет текста" : "";
-                subscriptionInput.Focus();
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    subscriptionResult.Text = "В буфере обмена нет текста";
+                    subscriptionInput.Focus();
+                    return;
+                }
+                subscriptionInput.Text = text.Trim();
             }
-            catch { subscriptionResult.Text = "Вставьте ссылку сочетанием Ctrl+V"; }
+            catch { subscriptionResult.Text = "Вставьте ссылку сочетанием Ctrl+V"; return; }
+            await Submit();
         };
         cancelSubscription.Click += (_, _) => active?.Cancel();
         openImported.Click += (_, _) => NavigateToServersRequested?.Invoke();
-        subscriptionInput.TextChanged += (_, _) =>
+        subscriptionInput.PropertyChanged += (_, e) =>
         {
-            if (active != null || string.IsNullOrEmpty(subscriptionInput.Text)) return;
+            if (e.Property != TextBox.TextProperty || active != null) return;
             openImported.IsVisible = false;
-            subscriptionResult.Text = "";
+            importSubscription.IsVisible = !string.IsNullOrWhiteSpace(subscriptionInput.Text);
+            subscriptionResult.Text = importSubscription.IsVisible ? "Нажмите Enter или «Загрузить серверы»." : "";
         };
         async Task Submit()
         {
@@ -145,7 +151,7 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
                 active.Dispose();
                 active = null;
                 subscriptionInput.IsEnabled = pasteSubscription.IsEnabled = closeSubscription.IsEnabled = true;
-                importSubscription.IsVisible = true;
+                importSubscription.IsVisible = !string.IsNullOrWhiteSpace(subscriptionInput.Text);
                 cancelSubscription.IsVisible = false;
             }
         }

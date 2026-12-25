@@ -43,16 +43,51 @@ public sealed class KillSwitchManager
 
     private const string Init = """
         $ErrorActionPreference = 'Stop'
+        $ProgressPreference = 'SilentlyContinue'
+        $phase = 'access'
+        trap {
+            [Console]::Out.WriteLine('TROPA-ERROR-' + $phase)
+            exit 1
+        }
         $fw = New-Object -ComObject HNetCfg.FwPolicy2
         $profiles = @(1,2,4)
         function Snapshot { ($profiles | ForEach-Object { [int]$fw.DefaultOutboundAction($_) }) -join ',' }
         function Cleanup {
+            $script:phase = 'cleanup'
             $owned = @($fw.Rules | Where-Object { $_.Name -match '^Tropa-KillSwitch-Allow-(Local|DHCP|Core-[0-9]+)$' })
             foreach ($rule in $owned) { $fw.Rules.Remove($rule.Name) }
             if ($fw.Rules | Where-Object { $_.Name -match '^Tropa-KillSwitch-Allow-(Local|DHCP|Core-[0-9]+)$' }) { throw 'Cleanup failed' }
         }
 
         """;
+
+    // Build detached COM objects before modifying any policy. Windows rejects the
+    // IPv6 loopback literal ::1 in RemoteAddresses (0x80070057).
+    private const string PrepareRules = """
+        $phase = 'prepare'
+        $pending = New-Object System.Collections.ArrayList
+        function Allow($suffix, $path, $addresses, $dhcp) {
+            $rule = New-Object -ComObject HNetCfg.FWRule
+            $rule.Name = 'Tropa-KillSwitch-Allow-' + $suffix
+            $rule.Direction = 2
+            $rule.Action = 1
+            $rule.Enabled = $true
+            if ($path) { $rule.ApplicationName = $path }
+            if ($addresses) { $rule.RemoteAddresses = $addresses }
+            if ($dhcp) { $rule.Protocol = 17; $rule.RemotePorts = '67-68' }
+            [void]$pending.Add($rule)
+        }
+        Allow 'Local' $null '127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,fe80::/10,fc00::/7' $false
+        Allow 'DHCP' $null $null $true
+        $i = 0
+        foreach ($path in ($env:TROPA_CORES -split '\|')) {
+            Allow "Core-$i" $path $null $false
+            $i++
+        }
+        """;
+
+    internal static Task<string> CheckRulesAsync(string path) =>
+        RunAsync(PrepareRules + "\n$pending.Count", [path]);
 
     public async Task<(bool Success, string Error)> EngageAsync()
     {
@@ -77,29 +112,15 @@ public sealed class KillSwitchManager
             await ReadSnapshotAsync();
             try
             {
-                await _run("""
+                await _run(PrepareRules + "\n" + """
+                    $phase = 'disabled'
                     foreach ($p in $profiles) {
                         if (!$fw.FirewallEnabled($p)) { throw 'Windows Firewall disabled' }
                     }
                     Cleanup
-                    function Allow($suffix, $path, $addresses, $dhcp) {
-                        $rule = New-Object -ComObject HNetCfg.FWRule
-                        $rule.Name = 'Tropa-KillSwitch-Allow-' + $suffix
-                        $rule.Direction = 2
-                        $rule.Action = 1
-                        $rule.Enabled = $true
-                        if ($path) { $rule.ApplicationName = $path }
-                        if ($addresses) { $rule.RemoteAddresses = $addresses }
-                        if ($dhcp) { $rule.Protocol = 17; $rule.RemotePorts = '67-68' }
-                        $fw.Rules.Add($rule)
-                    }
-                    Allow 'Local' $null '127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,fe80::/10,fc00::/7' $false
-                    Allow 'DHCP' $null $null $true
-                    $i = 0
-                    foreach ($path in ($env:TROPA_CORES -split '\|')) {
-                        Allow "Core-$i" $path $null $false
-                        $i++
-                    }
+                    $phase = 'install'
+                    foreach ($rule in $pending) { $fw.Rules.Add($rule) }
+                    $phase = 'policy'
                     foreach ($p in $profiles) { $fw.DefaultOutboundAction($p) = 0 }
                     if ((Snapshot) -ne '0,0,0') { throw 'Policy verification failed' }
                     """, paths);
@@ -128,6 +149,7 @@ public sealed class KillSwitchManager
     {
         var snapshot = await ReadSnapshotAsync();
         await _run($$"""
+            $phase = 'restore'
             $actions = @({{snapshot}})
             for ($i=0; $i -lt 3; $i++) { $fw.DefaultOutboundAction($profiles[$i]) = $actions[$i] }
             if ((Snapshot) -ne '{{snapshot}}') { throw 'Restore failed' }
@@ -233,8 +255,20 @@ public sealed class KillSwitchManager
             await process.WaitForExitAsync();
             throw new TimeoutException("Брандмауэр Windows не ответил");
         }
-        var detail = await error;
-        if (process.ExitCode != 0) throw new IOException("Ошибка брандмауэра Windows: " + detail);
-        return (await output).Trim();
+        await error; // EncodedCommand can emit CLIXML on stderr. Never expose it to users.
+        var result = (await output).Trim();
+        if (process.ExitCode != 0) throw new IOException(FirewallError(result));
+        return result;
     }
+
+    internal static string FirewallError(string code) => code switch
+    {
+        "TROPA-ERROR-prepare" => "Windows отклонила параметры правил Kill Switch.",
+        "TROPA-ERROR-disabled" => "Проверьте, включён ли брандмауэр Windows для всех профилей.",
+        "TROPA-ERROR-install" => "Не удалось добавить исключения Kill Switch в брандмауэр Windows.",
+        "TROPA-ERROR-policy" => "Не удалось применить исходящую политику Kill Switch.",
+        "TROPA-ERROR-restore" => "Не удалось восстановить политики Windows. Снимок сохранён.",
+        "TROPA-ERROR-cleanup" => "Не удалось удалить правила Tropa. Снимок сохранён.",
+        _ => "Нет доступа к брандмауэру Windows. Проверьте права администратора и службу брандмауэра."
+    };
 }

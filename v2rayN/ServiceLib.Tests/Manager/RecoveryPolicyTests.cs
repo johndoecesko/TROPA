@@ -6,6 +6,22 @@ namespace ServiceLib.Tests.Manager;
 public class RecoveryPolicyTests
 {
     [Test]
+    public async Task DetachedWindowsFirewallRulesAreAccepted()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        // No rules are installed and no policy is changed.
+        var count = await KillSwitchManager.CheckRulesAsync(Environment.ProcessPath!);
+        await count.Should().BeEqualTo("3");
+    }
+
+    [Test]
+    public async Task FirewallErrorsNeverExposeCliXml()
+    {
+        await KillSwitchManager.FirewallError("#< CLIXML ...").Contains("CLIXML").Should().BeFalse();
+        await KillSwitchManager.FirewallError("TROPA-ERROR-prepare").Contains("параметры").Should().BeTrue();
+    }
+
+    [Test]
     public async Task GamingAndSpeedRankDifferentPeers()
     {
         var policy = new RecoveryPolicy();
