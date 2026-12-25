@@ -6,6 +6,48 @@ namespace ServiceLib.Tests.Manager;
 public class RecoveryPolicyTests
 {
     [Test]
+    public async Task BackupContainsSnapshotAndConfigOnly()
+    {
+        var folder = Directory.CreateTempSubdirectory("tropa-copy-").FullName;
+        var db = Path.Combine(folder, "guiNDB.db");
+        var json = Path.Combine(folder, Global.ConfigFileName);
+        var path = Path.Combine(folder, "copy.tropa");
+        try
+        {
+            using (var sql = new SQLite.SQLiteConnection(db, false))
+            {
+                sql.Execute("create table servers(id integer)");
+                sql.Execute("insert into servers values (42)");
+            }
+            File.WriteAllText(json, "{}");
+            ProtectedBackup.SaveFrom(folder, path, "test-password-123");
+            var data = ProtectedBackup.Read(path, "test-password-123");
+            using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(data));
+            await zip.Entries.Count.Should().BeEqualTo(2);
+            await (zip.GetEntry("guiNDB.db")!.Length > 0).Should().BeTrue();
+        }
+        finally
+        {
+            foreach (var file in new[] { db, path, json }) File.Delete(file);
+            Directory.Delete(folder);
+        }
+    }
+
+    [Test]
+    public async Task ProtectedCopyRoundTripsAndRejectsDamage()
+    {
+        var input = "sample configuration"u8.ToArray();
+        var encrypted = ProtectedBackup.Transform(input, "test-password-123", true);
+        var restored = ProtectedBackup.Transform(encrypted, "test-password-123", false);
+        await restored.SequenceEqual(input).Should().BeTrue();
+        encrypted[^1] ^= 1;
+        var rejected = false;
+        try { ProtectedBackup.Transform(encrypted, "test-password-123", false); }
+        catch (CryptographicException) { rejected = true; }
+        await rejected.Should().BeTrue();
+    }
+
+    [Test]
     public async Task PersonalRoutesRespectSuffixAndTun()
     {
         var site = QuickRoutes.Create("Example.ORG", false, 1);

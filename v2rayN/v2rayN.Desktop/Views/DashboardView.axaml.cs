@@ -1,4 +1,5 @@
 using Avalonia.Automation;
+using Avalonia.Input.Platform;
 using v2rayN.Desktop.Controls;
 
 namespace v2rayN.Desktop.Views;
@@ -29,6 +30,13 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         removeRoute.Click += async (_, _) =>
         {
             if (personalRoutes.SelectedIndex >= 0) await Edit(-1, personalRoutes.SelectedIndex);
+        };
+        checkConnection.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.DiagnoseAsync(false); };
+        restartConnection.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.DiagnoseAsync(true); };
+        copyReport.Click += async (_, _) =>
+        {
+            if (ViewModel != null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+                await clipboard.SetTextAsync(ViewModel.StatusBarViewModel.Checks);
         };
         rememberWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(false); };
         forgetWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(true); };

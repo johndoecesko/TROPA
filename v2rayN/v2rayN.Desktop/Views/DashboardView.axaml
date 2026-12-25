@@ -473,7 +473,7 @@
                             <ComboBoxItem Content="Сайт" />
                             <ComboBoxItem Content="Программа" />
                         </ComboBox>
-                        <TextBox Name="ruleInput" Grid.Column="1" Watermark="example.org или firefox.exe" />
+                        <TextBox Name="ruleInput" Grid.Column="1" PlaceholderText="example.org или firefox.exe" />
                         <ComboBox Name="ruleTarget" Grid.Column="2" SelectedIndex="0">
                             <ComboBoxItem Content="Через VPN" />
                             <ComboBoxItem Content="Напрямую" />
@@ -490,6 +490,16 @@
                 </StackPanel>
             </Expander>
 
+            <Expander Header="Диагностика подключения" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="10">
+                    <SelectableTextBlock Text="{Binding StatusBarViewModel.Checks}" TextWrapping="Wrap" />
+                    <WrapPanel>
+                        <Button Name="checkConnection" Content="Проверить" />
+                        <Button Name="restartConnection" Content="Перезапустить ядро" />
+                        <Button Name="copyReport" Content="Скопировать отчёт" />
+                    </WrapPanel>
+                </StackPanel>
+            </Expander>
             <!--  Live Traffic Speed Card  -->
             <Border Classes="TropaCard">
                 <StackPanel Spacing="12">

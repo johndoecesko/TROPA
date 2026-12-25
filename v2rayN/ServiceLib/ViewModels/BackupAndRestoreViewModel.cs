@@ -105,6 +105,39 @@ public partial class BackupAndRestoreViewModel : MyReactiveObject
         return result;
     }
 
+    public async Task LocalProtected(string path, string password, bool restore)
+    {
+        try
+        {
+            if (!restore)
+            {
+                await ConfigTextHandler.SaveConfig();
+                await Task.Run(() => ProtectedBackup.Save(path, password));
+                OperationMsg = "Зашифрованная копия сохранена";
+                return;
+            }
+            var data = await Task.Run(() => ProtectedBackup.Read(path, password));
+            try
+            {
+                if (KillSwitchManager.Instance.IsActive || KillSwitchManager.Instance.HasStaleMarker())
+                {
+                    OperationMsg = "Сначала отключите Kill Switch";
+                    return;
+                }
+                var fallback = Utils.GetBackupPath($"before-restore-{Guid.NewGuid():N}.tropa");
+                await Task.Run(() => ProtectedBackup.Save(fallback, password));
+                await AppManager.Instance.AppExitAsync(false);
+                await SQLiteHelper.Instance.DisposeDbConnectionAsync();
+                using var stream = new MemoryStream(data);
+                System.IO.Compression.ZipFile.ExtractToDirectory(stream, Utils.GetConfigPath(), true);
+                RestartAfterRestore();
+            }
+            finally { CryptographicOperations.ZeroMemory(data); }
+        }
+        catch (CryptographicException) { OperationMsg = "Неверный пароль или файл повреждён"; }
+        catch (Exception ex) { OperationMsg = ex.Message; }
+    }
+
     public async Task LocalRestore(string fileName)
     {
         DisplayOperationMsg();
@@ -136,23 +169,28 @@ public partial class BackupAndRestoreViewModel : MyReactiveObject
             var toPath = Utils.GetConfigPath();
             FileUtils.ZipExtractToFile(fileName, toPath, "");
 
-            if (Utils.IsWindows())
-            {
-                ProcUtils.RebootAsAdmin(false);
-            }
-            else
-            {
-                if (Utils.UpgradeAppExists(out var upgradeFileName))
-                {
-                    _ = ProcUtils.ProcessStart(upgradeFileName, Global.RebootAs, Utils.StartupPath());
-                }
-            }
-            AppManager.Instance.Shutdown(true);
+            RestartAfterRestore();
         }
         else
         {
             DisplayOperationMsg(WebDavManager.Instance.GetLastError());
         }
+    }
+
+    private static void RestartAfterRestore()
+    {
+        if (Utils.IsWindows())
+        {
+            ProcUtils.RebootAsAdmin(false);
+        }
+        else
+        {
+            if (Utils.UpgradeAppExists(out var upgradeFileName))
+            {
+                _ = ProcUtils.ProcessStart(upgradeFileName, Global.RebootAs, Utils.StartupPath());
+            }
+        }
+        AppManager.Instance.Shutdown(true);
     }
 
     private async Task<bool> CreateZipFileFromDirectory(string fileName)

@@ -34,7 +34,14 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
             return;
         }
 
-        ViewModel?.LocalBackup(fileName);
+        if (ViewModel == null) return;
+        if (protectCopy.IsChecked == true)
+        {
+            var password = copyPassword.Text ?? "";
+            copyPassword.Text = "";
+            await ViewModel.LocalProtected(fileName.EndsWith(".tropa") ? fileName : fileName + ".tropa", password, false);
+        }
+        else await ViewModel.LocalBackup(fileName);
     }
 
     private async void MenuLocalRestore_Click(object? sender, RoutedEventArgs e)
@@ -45,6 +52,13 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
             return;
         }
 
-        ViewModel?.LocalRestore(fileName);
+        if (ViewModel == null) return;
+        if (protectCopy.IsChecked == true || fileName.EndsWith(".tropa", StringComparison.OrdinalIgnoreCase))
+        {
+            var password = copyPassword.Text ?? "";
+            copyPassword.Text = "";
+            await ViewModel.LocalProtected(fileName, password, true);
+        }
+        else await ViewModel.LocalRestore(fileName);
     }
 }

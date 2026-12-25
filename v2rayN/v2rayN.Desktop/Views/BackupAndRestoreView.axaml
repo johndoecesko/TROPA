@@ -25,6 +25,9 @@
         </StackPanel>
 
         <StackPanel Grid.IsSharedSizeScope="True">
+            <CheckBox Name="protectCopy" Content="Шифровать локальную копию настроек и базы (.tropa)" />
+            <TextBox Name="copyPassword" IsVisible="{Binding #protectCopy.IsChecked}" PasswordChar="●"
+                PlaceholderText="Пароль копии · от 12 символов. Для восстановления введите тот же пароль." />
             <Border
                 Margin="{StaticResource Margin4}"
                 VerticalAlignment="Center"

@@ -65,6 +65,41 @@ public partial class StatusBarViewModel
         catch (ArgumentException) { RouteFeedback = "Проверьте домен или имя программы без пути"; }
     }
 
+    [Reactive] public partial string Checks { get; set; } = "Проверка использует адрес теста задержки и настройки TUN.";
+    public async Task DiagnoseAsync(bool repair)
+    {
+        if (repair)
+        {
+            if (!RouteActive) { Checks = "Сначала включите подключение"; return; }
+            Checks = "Перезапуск ядра. После подключения повторите проверку.";
+            ReloadRequested.Publish();
+            return;
+        }
+        var generation = _generation;
+        Checks = "Проверяем соединение…";
+        try
+        {
+            using var timeout = new CancellationTokenSource(5000);
+            var delay = Ready && RouteActive ? await ProbeAsync(_config.SpeedTestItem.SpeedPingTestUrl, timeout.Token) : -1;
+            if (generation != _generation) { Checks = "Маршрут изменился. Повторите проверку."; return; }
+            var tun = _config.TunModeItem;
+            var dnsRisk = !EnableTun || tun.DnsMode == "disabled";
+            var v6Risk = Utils.HasGlobalIPv6Address() && (!EnableTun || !tun.EnableIPv6Address);
+            var result = new List<string>
+            {
+                NetworkInterface.GetIsNetworkAvailable() ? "Сетевой интерфейс доступен" : "Нет сети",
+                Ready ? "Ядро запущено" : "Ядро не готово",
+                delay > 0 ? $"Ответ через SOCKS за {delay} мс" : "Нет подтверждённого ответа через SOCKS",
+                dnsRisk ? "DNS · возможен выход запросов вне туннеля" : "DNS · перехват TUN не отключён",
+                v6Risk ? "IPv6 · возможен маршрут вне туннеля" : "IPv6 · явного конфликта настроек нет",
+                KillSwitchManager.Instance.IsActive ? "Kill Switch включён с исключениями" : "Kill Switch выключен",
+                "Проверка настроек не исключает утечки. Проверяйте внешний адрес и DNS отдельно."
+            };
+            Checks = string.Join(Environment.NewLine, result);
+        }
+        catch (Exception) { Checks = "Не удалось выполнить проверку. Проверьте адрес теста задержки."; }
+    }
+
     public string[] QualityNames => NetworkPreferences.Names;
     [Reactive] public partial int QualityIndex { get; set; }
     [Reactive] public partial bool AdaptiveMtu { get; set; }
