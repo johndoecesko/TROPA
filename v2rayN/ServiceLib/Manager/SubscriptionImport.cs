@@ -6,6 +6,29 @@ internal static class SubscriptionImport
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
+    internal static ProfileItem? DirectServer(string? input)
+    {
+        var link = input?.Trim() ?? "";
+        if (link.Length is 0 or > 16384 || link.Any(char.IsWhiteSpace)) return null;
+        var marker = link.IndexOf("://", StringComparison.Ordinal);
+        if (marker <= 0) return null;
+        var scheme = link[..marker].ToLowerInvariant();
+        if (scheme is not ("naive" or "naive+https" or "naive+quic" or "hysteria2" or "hy2")) return null;
+        try
+        {
+            var item = FmtHandler.ResolveConfig(scheme + link[marker..], out _);
+            if (item == null || item.Port is < 1 or > 65535 || item.Password.IsNullOrEmpty() ||
+                item.Address.IsNullOrEmpty() || item.Address is "0.0.0.0" or "::" || item.GetAllowInsecure()) return null;
+            item.IsSub = false;
+            item.CoreType = ECoreType.sing_box;
+            item.StreamSecurity = Global.StreamSecurity;
+            item.AllowInsecure = "false";
+            if (item.Remarks.IsNullOrEmpty()) item.Remarks = item.ConfigType.ToString();
+            return item;
+        }
+        catch (Exception) { return null; }
+    }
+
     internal static string? Parse(string? input)
     {
         var text = input?.Trim() ?? "";

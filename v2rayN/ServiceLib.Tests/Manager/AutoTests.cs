@@ -54,4 +54,17 @@ public class AutoTests
         await policy.Select(peers[0], allowed, results, DateTimeOffset.UtcNow, true).Should().BeEqualTo("two");
         await (policy.Select(peers[0], allowed, results, DateTimeOffset.UtcNow) == null).Should().BeTrue();
     }
+
+    [Test]
+    public async Task ProtocolLinksAndTransport()
+    {
+        var quic = SubscriptionImport.DirectServer("naive+quic://usr:secret@example.org:443")!;
+        var tcp = SubscriptionImport.DirectServer("naive+https://usr:secret@example.org:443")!;
+        var hy = SubscriptionImport.DirectServer("hy2://secret@example.org:443")!;
+        await StatusBarViewModel.RequiresUdp(quic).Should().BeTrue();
+        await StatusBarViewModel.RequiresUdp(tcp).Should().BeFalse();
+        await StatusBarViewModel.RequiresUdp(hy).Should().BeTrue();
+        await (hy.CoreType == ECoreType.sing_box && !hy.IsSub).Should().BeTrue();
+        await (SubscriptionImport.DirectServer("hy2://example.org:443") == null).Should().BeTrue();
+    }
 }

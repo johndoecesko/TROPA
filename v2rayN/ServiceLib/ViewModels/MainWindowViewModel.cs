@@ -518,7 +518,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         if (ret == true)
         {
             await RefreshServersDispatcherAsync();
-            if (item.IndexId == _config.IndexId)
+            if (item.IndexId == _config.IndexId && StatusBarViewModel.NeedsCore)
             {
                 await Reload();
             }
@@ -698,6 +698,17 @@ public partial class MainWindowViewModel : MyReactiveObject
         var proxy = StatusBarViewModel.BlConnected;
         try
         {
+            if (SubscriptionImport.DirectServer(input) is { } direct)
+            {
+                direct.Subid = _config.SubIndexId;
+                cancel.ThrowIfCancellationRequested();
+                if (await ConfigDbHandler.AddServer(direct) != 0) return new("Проверьте параметры сервера.");
+                await RefreshServersDispatcherAsync();
+                var transport = StatusBarViewModel.RequiresUdp(direct) ? "требуется UDP" : "TCP";
+                return new($"Добавлен {direct.ConfigType} · sing-box · {transport}", direct.Subid, 1);
+            }
+            if (SubscriptionImport.Parse(input) == null)
+                return new("Проверьте ссылку HTTPS или параметры сервера. Для быстрого добавления нужна проверка сертификата.");
             var result = await Task.Run(() => SubscriptionImport.Run(_config, input, proxy, limit.Token, allowDeviceId));
             if (result.Group == null)
             {

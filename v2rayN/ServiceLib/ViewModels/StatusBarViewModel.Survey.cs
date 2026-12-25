@@ -7,6 +7,12 @@ public partial class StatusBarViewModel
     [Reactive] public partial string Ranking { get; set; } = "";
     private CancellationTokenSource? _survey;
 
+    [Reactive] public partial bool SkipUdp { get; set; }
+
+    internal static bool RequiresUdp(ProfileItem p) => p.ConfigType is EConfigType.Hysteria2 or EConfigType.TUIC or EConfigType.WireGuard ||
+        p.ConfigType == EConfigType.Naive && p.GetProtocolExtra().NaiveQuic == true ||
+        p.Network is "quic" or "kcp";
+
     internal static bool CanSurvey(ProfileItem item) => item.IsSub && !item.IsComplex() &&
         item.ConfigType != EConfigType.Custom && item.Port is > 0 and <= 65535 &&
         !string.IsNullOrWhiteSpace(item.Address) && item.Address is not ("0.0.0.0" or "::") &&
@@ -24,7 +30,7 @@ public partial class StatusBarViewModel
         var cross = CrossSubscriptions;
         var enabled = (await ConfigDbQuery.SubItems() ?? []).Where(g => g.Enabled).Select(g => g.Id).ToHashSet();
         var peers = await ConfigDbQuery.ProfileItems(cross ? "" : active.Subid);
-        return ScopePeers(peers ?? [], enabled, active.Subid, cross && CrossSubscriptions);
+        return ScopePeers(peers ?? [], enabled, active.Subid, cross && CrossSubscriptions).Where(p => !SkipUdp || !RequiresUdp(p)).ToList();
     }
 
     public void CancelSurvey() => _survey?.Cancel();

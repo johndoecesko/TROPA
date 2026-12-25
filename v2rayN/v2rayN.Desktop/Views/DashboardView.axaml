@@ -57,9 +57,9 @@
                         <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FontSize="17" Text="Ссылка на подписку" />
                         <Button Grid.Column="1" Name="closeSubscription" Content="Закрыть" />
                     </Grid>
-                    <TextBlock TextWrapping="Wrap" Text="Скопируйте ссылку у провайдера и нажмите «Вставить и загрузить». Tropa сохранит подписку для обновлений." />
+                    <TextBlock TextWrapping="Wrap" Text="Вставьте подписку HTTPS или ссылку на сервер NaiveProxy / Hysteria 2. Сервер сохранится без подключения." />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox Name="subscriptionInput" PasswordChar="●" PlaceholderText="https://…" MaxLength="16384"
+                        <TextBox Name="subscriptionInput" PasswordChar="●" PlaceholderText="https://…  ·  naive+https://…  ·  hy2://…" MaxLength="16384"
                             AutomationProperties.Name="Ссылка на подписку" />
                         <Button Grid.Column="1" Name="pasteSubscription" Content="Вставить и загрузить" FontWeight="SemiBold" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" />
                     </Grid>
@@ -302,6 +302,8 @@
                     <ComboBox ItemsSource="{Binding StatusBarViewModel.QualityNames}" HorizontalAlignment="Stretch"
                         SelectedIndex="{Binding StatusBarViewModel.QualityIndex, Mode=TwoWay}" />
                     <TextBlock Text="{Binding StatusBarViewModel.ProfileHint}" TextWrapping="Wrap" />
+                    <CheckBox Content="Исключать Hysteria 2, Naive QUIC, TUIC, WireGuard и KCP из автоподбора"
+                        IsChecked="{Binding StatusBarViewModel.SkipUdp, Mode=TwoWay}" />
                     <CheckBox Content="Разрешить проверку и резерв из других включённых подписок"
                         IsChecked="{Binding StatusBarViewModel.CrossSubscriptions, Mode=TwoWay}" />
                     <CheckBox Content="Автосмена сервера при сбое"
