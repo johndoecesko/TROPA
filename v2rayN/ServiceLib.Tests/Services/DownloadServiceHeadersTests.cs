@@ -120,9 +120,49 @@ public class DownloadServiceHeadersTests
         await metadata.ProfileTitle.Should().BeEqualTo("Test");
     }
 
+    [Test]
+    public async Task QuickImportParsesLinksWithoutChangingSignedParameters()
+    {
+        const string url = "https://provider.invalid/sub/a.b-c_d.e?auth=a%2Bb%3D&x=1";
+        await SubscriptionImport.Parse($"  [link]({url})  ").Should().BeEqualTo(url);
+        await SubscriptionImport.Parse($"<{url}#title>").Should().BeEqualTo(url);
+        foreach (var bad in new[] { "", "abc", "file:///test", "https://", "https://user:pass@example.org",
+                     "http://example.org/sub", url + "\n" + url })
+            await (SubscriptionImport.Parse(bad) == null).Should().BeTrue();
+    }
+
+    [Test]
+    [NotInParallel]
+    public async Task QuickImportCreatesUpdatesAndKeepsLastGoodServers()
+    {
+        var config = CoreConfig.CoreConfigTestFactory.CreateConfig();
+        CoreConfig.CoreConfigTestFactory.BindAppManagerConfig(config);
+        TestDatabase.Initialize();
+        await CertPemManager.Instance.Init(config);
+        await using var server = new SubscriptionHttpServer();
+        const string links = "vless://00000000-0000-0000-0000-000000000001@one.example.org:443?security=tls&type=tcp#One\n" +
+            "vless://00000000-0000-0000-0000-000000000002@two.example.org:443?security=tls&type=tcp#Two";
+        server.Content = Convert.ToBase64String(Encoding.UTF8.GetBytes(links));
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        var first = await SubscriptionImport.Run(config, server.Url, false, limit.Token);
+        await first.Count.Should().BeEqualTo(2);
+        var second = await SubscriptionImport.Run(config, server.Url, false, limit.Token);
+        await second.Group.Should().BeEqualTo(first.Group);
+        await second.Count.Should().BeEqualTo(2);
+        await (await ConfigDbQuery.SubItems()).Count(x => x.Url == server.Url).Should().BeEqualTo(1);
+        server.Content = "expired";
+        var failed = await SubscriptionImport.Run(config, server.Url, false, limit.Token);
+        await failed.Count.Should().BeEqualTo(0);
+        await (await ConfigDbQuery.ProfileItems(first.Group!)).Count.Should().BeEqualTo(2);
+        var invalid = await SubscriptionImport.Run(config, server.Url + "?bad", false, limit.Token);
+        await invalid.Count.Should().BeEqualTo(0);
+        await (await ConfigDbQuery.SubItems()).Any(x => x.Url == server.Url + "?bad").Should().BeFalse();
+    }
+
     private sealed class SubscriptionHttpServer : IAsyncDisposable
     {
         public const string Body = "subscription-test-content";
+        public string Content { get; set; } = Body;
         private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
         private readonly CancellationTokenSource _cancellation = new();
         private readonly Task _serverTask;
@@ -166,8 +206,8 @@ public class DownloadServiceHeadersTests
                 Requests.Enqueue(headers);
 
                 var status = _failFirstRequest && Requests.Count == 1 ? "503 Service Unavailable" : "200 OK";
-                var body = requestLine.StartsWith("HEAD ") ? "" : Body;
-                var response = $"HTTP/1.1 {status}\r\nContent-Length: {Body.Length}\r\nConnection: close\r\n{_extraHeaders}\r\n{body}";
+                var body = requestLine.StartsWith("HEAD ") ? "" : Content;
+                var response = $"HTTP/1.1 {status}\r\nContent-Length: {Content.Length}\r\nConnection: close\r\n{_extraHeaders}\r\n{body}";
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(response), cancellationToken);
             }
         }

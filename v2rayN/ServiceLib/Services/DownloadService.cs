@@ -282,7 +282,7 @@ public class DownloadService : IDisposable
         }
         catch (Exception ex)
         {
-            Logging.SaveLog(_tag, ex);
+            Logging.SaveLog($"{_tag}: {ex.GetType().Name}");
             Error?.Invoke(this, new ErrorEventArgs(ex));
             if (ex.InnerException != null)
             {
@@ -338,7 +338,7 @@ public class DownloadService : IDisposable
         }
         catch (Exception ex)
         {
-            Logging.SaveLog(_tag, ex);
+            Logging.SaveLog($"{_tag}: {ex.GetType().Name}");
             Error?.Invoke(this, new ErrorEventArgs(ex));
             if (ex.InnerException != null)
             {

@@ -13,6 +13,7 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
     public DashboardView()
     {
         InitializeComponent();
+        InitSubscriptionPanel();
 
         if (Utils.IsNonWindows() && cmbSystemProxy.Items.IsReadOnly == false)
         {
@@ -83,6 +84,78 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
                 .Subscribe(sample => speedGraph.PushSample(sample.ProxyDown, sample.ProxyUp))
                 .DisposeWith(disposables);
         });
+    }
+
+    private void InitSubscriptionPanel()
+    {
+        CancellationTokenSource? active = null;
+        showSubscription.Click += (_, _) =>
+        {
+            subscriptionPanel.IsVisible = true;
+            subscriptionInput.Focus();
+        };
+        closeSubscription.Click += (_, _) =>
+        {
+            if (active != null) return;
+            subscriptionInput.Text = "";
+            subscriptionResult.Text = "";
+            openImported.IsVisible = subscriptionPanel.IsVisible = false;
+        };
+        pasteSubscription.Click += async (_, _) =>
+        {
+            try
+            {
+                if (TopLevel.GetTopLevel(this) is not Window owner) return;
+                var text = await v2rayN.Desktop.Common.AvaUtils.GetClipboardData(owner);
+                if (active != null || !subscriptionPanel.IsVisible) return;
+                subscriptionInput.Text = text?.Trim() ?? "";
+                subscriptionResult.Text = string.IsNullOrWhiteSpace(text) ? "В буфере обмена нет текста" : "";
+                subscriptionInput.Focus();
+            }
+            catch { subscriptionResult.Text = "Вставьте ссылку сочетанием Ctrl+V"; }
+        };
+        cancelSubscription.Click += (_, _) => active?.Cancel();
+        openImported.Click += (_, _) => NavigateToServersRequested?.Invoke();
+        subscriptionInput.TextChanged += (_, _) =>
+        {
+            if (active != null || string.IsNullOrEmpty(subscriptionInput.Text)) return;
+            openImported.IsVisible = false;
+            subscriptionResult.Text = "";
+        };
+        async Task Submit()
+        {
+            if (active != null || ViewModel == null) return;
+            active = new CancellationTokenSource();
+            subscriptionInput.IsEnabled = pasteSubscription.IsEnabled = closeSubscription.IsEnabled = false;
+            importSubscription.IsVisible = openImported.IsVisible = false;
+            cancelSubscription.IsVisible = true;
+            subscriptionResult.Text = "Загружаем серверы…";
+            try
+            {
+                var result = await ViewModel.QuickImportAsync(subscriptionInput.Text, active.Token);
+                subscriptionResult.Text = result.Message;
+                if (result.Count > 0)
+                {
+                    subscriptionInput.Text = "";
+                    openImported.IsVisible = true;
+                }
+            }
+            finally
+            {
+                active.Dispose();
+                active = null;
+                subscriptionInput.IsEnabled = pasteSubscription.IsEnabled = closeSubscription.IsEnabled = true;
+                importSubscription.IsVisible = true;
+                cancelSubscription.IsVisible = false;
+            }
+        }
+        importSubscription.Click += async (_, _) => await Submit();
+        subscriptionInput.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            await Submit();
+        };
     }
 
     private static void OpenTest(string url)

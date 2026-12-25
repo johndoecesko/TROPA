@@ -306,6 +306,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             switch (e.Key)
             {
                 case Key.V:
+                    if (e.Source is TextBox) return;
                     await AddServerViaClipboardAsync();
                     break;
 

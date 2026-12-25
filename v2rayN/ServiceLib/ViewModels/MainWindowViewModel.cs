@@ -537,6 +537,11 @@ public partial class MainWindowViewModel : MyReactiveObject
             }
             stringData = result;
         }
+        if (SubscriptionImport.Parse(stringData) != null)
+        {
+            await QuickImportAsync(stringData, CancellationToken.None);
+            return;
+        }
         var ret = await ConfigDbHandler.AddBatchServers(stringData, _config.SubIndexId, false);
         await ReportImportResultAsync(ret);
     }
@@ -681,6 +686,37 @@ public partial class MainWindowViewModel : MyReactiveObject
         if (await AppManager.Instance.WindowDialog.ShowDialogAsync(subSettingViewModel) == true)
         {
             await RefreshSubscriptions();
+        }
+    }
+
+    public async Task<ImportOutcome> QuickImportAsync(string? input, CancellationToken cancel)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(TimeSpan.FromSeconds(60));
+        var previous = _config.IndexId;
+        var proxy = StatusBarViewModel.BlConnected;
+        try
+        {
+            var result = await Task.Run(() => SubscriptionImport.Run(_config, input, proxy, limit.Token));
+            if (result.Group == null)
+            {
+                NoticeManager.Instance.EnqueueWarning(result.Message);
+                return result;
+            }
+            _config.SubIndexId = result.Group;
+            ProfilesViewModel.ServerFilter = "";
+            await RefreshSubscriptions();
+            await RefreshServersDispatcherAsync();
+            await ConfigTextHandler.SaveConfig();
+            if (_config.IndexId != previous) await Reload();
+            NoticeManager.Instance.EnqueueSuccess(result.Message);
+            return result;
+        }
+        catch (Exception)
+        {
+            const string error = "Не удалось обновить список. Проверьте раздел подписок.";
+            NoticeManager.Instance.EnqueueWarning(error);
+            return new(error);
         }
     }
 

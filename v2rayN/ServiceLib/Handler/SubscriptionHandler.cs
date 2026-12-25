@@ -8,8 +8,14 @@ public class SubscriptionHandler(
     private readonly Config _config = config;
     private readonly bool _blProxy = blProxy;
 
+    internal HttpStatusCode? LastStatus { get; private set; }
+    internal bool Imported { get; private set; }
+    internal CancellationToken DownloadToken { get; init; }
+
     public async Task UpdateProcess(string subId)
     {
+        Imported = false;
+        LastStatus = null;
         await updateFunc?.Invoke(false, ResUI.MsgUpdateSubscriptionStart);
         var subItem = await ConfigDbQuery.SubItems();
 
@@ -57,6 +63,7 @@ public class SubscriptionHandler(
 
                     // Get all subscription content (main subscription + additional subscriptions)
                     var result = await processor.DownloadAllSubscriptions();
+                    DownloadToken.ThrowIfCancellationRequested();
                     if (SubscriptionMetadataParser.Parse(processor.MainResponseHeaders).IsEmpty == false
                         && (metadataHeaders is null || result.IsNotEmpty()))
                     {
@@ -99,12 +106,13 @@ public class SubscriptionHandler(
             catch (Exception ex)
             {
                 var hashCode = $"{item.Remarks}->";
-                Logging.SaveLog("UpdateSubscription", ex);
-                await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgFailedImportSubscription}: {ex.Message}");
+                Logging.SaveLog($"UpdateSubscription: {ex.GetType().Name}");
+                await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgFailedImportSubscription}");
                 await updateFunc?.Invoke(false, "-------------------------------------------------------");
             }
         }
 
+        Imported = successCount > 0;
         await updateFunc?.Invoke(successCount > 0, $"{ResUI.MsgUpdateSubscriptionEnd}");
     }
 
@@ -228,12 +236,6 @@ public class SubscriptionHandler(
 
         await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgGetSubscriptionSuccessfully}");
 
-        // If result is too short, display content directly
-        if (result.Length < 99)
-        {
-            await updateFunc?.Invoke(false, $"{hashCode}{result}");
-        }
-
         await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartParsingSubscription}");
 
         // Add servers to configuration
@@ -241,7 +243,6 @@ public class SubscriptionHandler(
         if (ret <= 0)
         {
             Logging.SaveLog("FailedImportSubscription");
-            Logging.SaveLog(result);
         }
 
         // Update completion message
@@ -330,7 +331,7 @@ public class SubscriptionHandler(
             DownloadStringResult? last = null;
             foreach (var downloadService in _downloadServices)
             {
-                var result = await downloadService.TryDownloadStringWithHeaders(url);
+                var result = await downloadService.TryDownloadStringWithHeaders(url, _handler.DownloadToken);
                 if (!result.Content.IsNullOrEmpty())
                 {
                     return result;
@@ -385,6 +386,7 @@ public class SubscriptionHandler(
 
             // Download and return result directly
             var result = await DownloadSubscriptionContent(url);
+            _handler.LastStatus = result.StatusCode;
             MainResponseHeaders = result.Headers;
             MainResponseReceived = result.ResponseReceived;
             return result.Content ?? string.Empty;

@@ -24,7 +24,9 @@ internal class Program
                 var backup = new Views.BackupAndRestoreView();
                 dashboard.Measure(new Avalonia.Size(920, 720));
                 backup.Measure(new Avalonia.Size(900, 600));
-                if (dashboard.FindControl<Button>("saveRoute") == null ||
+                if (dashboard.FindControl<Button>("showSubscription") == null ||
+                    dashboard.FindControl<TextBox>("subscriptionInput")?.PasswordChar != '●' ||
+                    dashboard.FindControl<Button>("saveRoute") == null ||
                     dashboard.FindControl<Button>("checkConnection") == null ||
                     backup.FindControl<TextBox>("copyPassword") == null)
                     throw new InvalidOperationException("Missing controls");
