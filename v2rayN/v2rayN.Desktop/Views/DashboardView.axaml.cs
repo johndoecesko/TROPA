@@ -44,6 +44,7 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         {
             if (ViewModel != null) await ViewModel.StatusBarViewModel.PickMeasuredServer(ViewModel.ProfilesViewModel, true);
         };
+        checkInternet.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.CheckInternetAsync(); };
         checkConnection.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.DiagnoseAsync(false); };
         restartConnection.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.DiagnoseAsync(true); };
         copyReport.Click += async (_, _) =>

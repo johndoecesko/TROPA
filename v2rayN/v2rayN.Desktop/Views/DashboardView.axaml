@@ -526,6 +526,7 @@
                     <SelectableTextBlock Text="{Binding StatusBarViewModel.Checks}" TextWrapping="Wrap" />
                     <WrapPanel>
                         <Button Name="checkConnection" Content="Проверить" />
+                        <Button Name="checkInternet" Content="Тест сети без TROPA" ToolTip.Tip="Запросы к адресу теста задержки через системную сеть, без прокси TROPA" />
                         <Button Name="restartConnection" Content="Перезапустить ядро" />
                         <Button Name="copyReport" Content="Скопировать отчёт" />
                     </WrapPanel>

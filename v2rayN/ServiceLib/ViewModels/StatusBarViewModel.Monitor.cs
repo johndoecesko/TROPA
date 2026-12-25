@@ -66,6 +66,27 @@ public partial class StatusBarViewModel
     }
 
     [Reactive] public partial string Checks { get; set; } = "Проверка использует адрес теста задержки и настройки TUN.";
+    public async Task CheckInternetAsync()
+    {
+        if (RouteActive || EnableKillSwitch || KillSwitchManager.Instance.IsActive)
+        {
+            Checks = "Прямой тест доступен только при отключённых TROPA и Kill Switch.";
+            return;
+        }
+        if (!Uri.TryCreate(_config.SpeedTestItem.SpeedPingTestUrl, UriKind.Absolute, out var url) ||
+            url.Scheme != "https" || url.UserInfo.Length != 0)
+        {
+            Checks = "Укажите адрес проверки задержки HTTPS без логина и пароля.";
+            return;
+        }
+        var generation = _generation;
+        Checks = "Проверяем доступность адреса теста…";
+        using var limit = new CancellationTokenSource(6000);
+        var results = await Task.WhenAll(NetworkCheck.Probe(url, false, limit.Token), NetworkCheck.Probe(url, true, limit.Token));
+        Checks = generation != _generation ? "Маршрут изменился" :
+            $"HTTPS (TCP) · {results[0]}\\nHTTP/3 (UDP) · {results[1]}\\nОтсутствие ответа HTTP/3 может означать, что сервер или система не поддерживает QUIC.";
+    }
+
     public async Task DiagnoseAsync(bool repair)
     {
         if (repair)
@@ -88,6 +109,8 @@ public partial class StatusBarViewModel
             var result = new List<string>
             {
                 NetworkInterface.GetIsNetworkAvailable() ? "Сетевой интерфейс доступен" : "Нет сети",
+                NetworkCheck.Port(AppManager.Instance.GetLocalPort(EInboundProtocol.socks), CoreManager.Instance.IsCoreRunning,
+                    IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(ep => ep.Port)),
                 Ready ? "Ядро запущено" : "Ядро не готово",
                 delay > 0 ? $"Ответ через SOCKS за {delay} мс" : "Нет подтверждённого ответа через SOCKS",
                 dnsRisk ? "DNS · возможен выход запросов вне туннеля" : "DNS · перехват TUN не отключён",
