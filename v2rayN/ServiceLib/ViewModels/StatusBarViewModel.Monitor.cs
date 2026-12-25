@@ -6,6 +6,29 @@ public partial class StatusBarViewModel
     [Reactive] public partial bool RouteActive { get; set; }
     [Reactive] public partial string RouteDescription { get; set; } = "Выберите режим подключения";
 
+    [Reactive] public partial bool ProMode { get; set; }
+    [Reactive] public partial string QualityHistory { get; set; } = "Ожидаем замеры";
+    [Reactive] public partial string PauseLabel { get; set; } = "";
+    [Reactive] public partial string TrayAction { get; set; } = "Подключить";
+    public ReactiveCommand<RxVoid, RxVoid> TrayToggle { get; }
+    public ReactiveCommand<RxVoid, RxVoid> PauseFive { get; }
+    public ReactiveCommand<RxVoid, RxVoid> PauseFifteen { get; }
+    public ReactiveCommand<RxVoid, RxVoid> PauseThirty { get; }
+    private DateTimeOffset? _resumeAt;
+
+    internal async Task PauseFor(int minutes)
+    {
+        if (!IsTrafficRouted || EnableAether || EnableKillSwitch || minutes is not (5 or 15 or 30))
+        {
+            NoticeManager.Instance.EnqueueWarning("Пауза доступна при подключении без Kill Switch и Aether");
+            return;
+        }
+        await ToggleConnectionAsync();
+        if (IsTrafficRouted) return;
+        _resumeAt = DateTimeOffset.Now.AddMinutes(minutes);
+        PauseLabel = $"Пауза до {_resumeAt:HH:mm} · трафик идёт без VPN";
+    }
+
     public string[] QualityNames => NetworkPreferences.Names;
     [Reactive] public partial int QualityIndex { get; set; }
     [Reactive] public partial bool AdaptiveMtu { get; set; }
@@ -110,6 +133,12 @@ public partial class StatusBarViewModel
         _next = DateTimeOffset.MinValue;
         BlConnected = false;
         RouteActive = IsTrafficRouted;
+        TrayAction = RouteActive ? "Отключить" : "Подключить";
+        if (RouteActive)
+        {
+            _resumeAt = null;
+            PauseLabel = "";
+        }
         RouteDescription = EnableTun ? "VPN устройства · TUN" :
             BlSystemProxyPac ? "Прокси по правилам PAC" :
             BlSystemProxySet ? "Системный прокси · только совместимые приложения" :
@@ -122,6 +151,17 @@ public partial class StatusBarViewModel
 
     private async Task PollAsync(ProfilesViewModel profiles)
     {
+        if (_timer != null && !_busy && !_reloading && _resumeAt is { } deadline && DateTimeOffset.Now >= deadline)
+        {
+            _resumeAt = null;
+            PauseLabel = "";
+            if (!IsTrafficRouted)
+            {
+                try { await ToggleConnectionAsync(); }
+                catch (Exception ex) { Logging.SaveLog(nameof(PauseFor), ex); }
+            }
+            return;
+        }
         var tick = DateTimeOffset.UtcNow;
         if (WakeDetected(_lastTick, tick))
         {
@@ -159,6 +199,7 @@ public partial class StatusBarViewModel
             _next = DateTimeOffset.UtcNow.AddSeconds(BlConnected ? NetworkPreferences.Interval(QualityIndex) : 2);
             ConnectionStateDisplay = BlConnected ? ResUI.TbConnected : "Нет ответа";
             var step = _recovery.Observe(id, delay, DateTimeOffset.UtcNow, AutoFailover && QualityIndex != 6 && !EnableAether);
+            QualityHistory = _recovery.History(id);
             if (step == RecoveryStep.Restart)
             {
                 ConnectionStateDisplay = "Переподключение";

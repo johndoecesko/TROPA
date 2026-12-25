@@ -6,6 +6,16 @@ namespace ServiceLib.Tests.Manager;
 public class RecoveryPolicyTests
 {
     [Test]
+    public async Task HistoryIsBoundedAndSeparatedByServer()
+    {
+        var policy = new RecoveryPolicy();
+        for (int i = 0; i < 30; i++) policy.Observe("a", 50, DateTimeOffset.UtcNow, false);
+        policy.Observe("a", -1, DateTimeOffset.UtcNow, false);
+        await policy.History("a").Contains("19/20").Should().BeTrue();
+        await policy.History("b").Contains("19/20").Should().BeFalse();
+    }
+
+    [Test]
     public async Task NetworkModesRespectBounds()
     {
         await NetworkPreferences.Mtu(1500).Should().BeEqualTo(1400);

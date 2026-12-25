@@ -56,6 +56,12 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         });
     }
 
+    private async void ChooseProfile(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string id } && ViewModel != null)
+            await ViewModel.ProfilesViewModel.SetDefaultServer(id);
+    }
+
     private void UpdateConnectionVisuals(bool connected, bool connecting, bool routed)
     {
         // An enabled but unverified route must remain disconnectable.

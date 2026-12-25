@@ -53,6 +53,19 @@ public sealed class RecoveryPolicy
             .Select(r => r.IndexId).FirstOrDefault();
     }
 
+    public string History(string id)
+    {
+        if (!_samples.TryGetValue(id, out var samples)) return "Ожидаем замеры";
+        var bars = string.Concat(samples.Select(ms => ms switch
+        {
+            <= 0 => "×", < 50 => "▁", < 100 => "▂", < 150 => "▃",
+            < 200 => "▄", < 300 => "▅", < 500 => "▆", < 750 => "▇", _ => "█"
+        }));
+        var good = samples.Where(ms => ms > 0).ToArray();
+        var average = good.Length == 0 ? "нет ответа" : $"{good.Average():F0} мс";
+        return $"{bars}   ·   среднее {average}   ·   успешно {good.Length}/{samples.Count}";
+    }
+
     private double Score(ProfileExItem result)
     {
         var samples = _samples.GetValueOrDefault(result.IndexId);

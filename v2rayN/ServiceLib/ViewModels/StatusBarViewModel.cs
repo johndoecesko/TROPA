@@ -240,6 +240,16 @@ public partial class StatusBarViewModel : MyReactiveObject
             .Where(y => y != null && !y.Remarks.IsNullOrEmpty())
             .SubscribeAsync(async _ => await RoutingSelectedChangedAsync());
 
+        TrayToggle = ReactiveCommand.CreateFromTask(ToggleConnectionAsync);
+        PauseFive = ReactiveCommand.CreateFromTask(() => PauseFor(5));
+        PauseFifteen = ReactiveCommand.CreateFromTask(() => PauseFor(15));
+        PauseThirty = ReactiveCommand.CreateFromTask(() => PauseFor(30));
+        ProMode = _config.SystemProxyItem.ProMode;
+        this.WhenAnyValue(x => x.ProMode).Skip(1).SubscribeAsync(async value =>
+        {
+            _config.SystemProxyItem.ProMode = value;
+            await ConfigTextHandler.SaveConfig();
+        });
         QualityIndex = _recovery.Profile = Math.Clamp(_config.SystemProxyItem.QualityProfile, 0, QualityNames.Length - 1);
         AdaptiveMtu = _config.SystemProxyItem.AdaptiveMtu;
         this.WhenAnyValue(x => x.QualityIndex).Skip(1).Where(i => i >= 0 && i < QualityNames.Length)
@@ -468,6 +478,7 @@ public partial class StatusBarViewModel : MyReactiveObject
         var route = (_runningIndexId, BlSystemProxySet, BlSystemProxyPac, EnableTun);
         if (_route == route) return;
         _route = route;
+        QualityHistory = _recovery.History(_runningIndexId);
         _recovery.Reset();
         ResetVerification();
     }

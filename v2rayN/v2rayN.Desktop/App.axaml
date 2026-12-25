@@ -42,6 +42,18 @@
                 ToolTipText="{Binding RunningServerToolTipText, FallbackValue={x:Static service:Global.AppDisplayName}}">
                 <TrayIcon.Menu>
                     <NativeMenu>
+                        <NativeMenuItem Header="{Binding ConnectionStateDisplay}" IsEnabled="False" />
+                        <NativeMenuItem Header="{Binding ActiveServerName}" IsEnabled="False" />
+                        <NativeMenuItem Header="{Binding TrayAction}" Command="{Binding TrayToggle}" />
+                        <NativeMenuItem Header="Пауза без VPN">
+                            <NativeMenu>
+                                <NativeMenuItem Header="5 минут" Command="{Binding PauseFive}" />
+                                <NativeMenuItem Header="15 минут" Command="{Binding PauseFifteen}" />
+                                <NativeMenuItem Header="30 минут" Command="{Binding PauseThirty}" />
+                            </NativeMenu>
+                        </NativeMenuItem>
+                        <NativeMenuItem Header="Проверить связь" Command="{Binding TestAvailabilityCmd}" />
+                        <NativeMenuItemSeparator />
                         <NativeMenuItem
                             Command="{Binding ShowWindowCmd}"
                             Header="{x:Static resx:ResUI.TbDisplayGUI}"

@@ -5,6 +5,7 @@
     xmlns:controls="using:v2rayN.Desktop.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:dto="clr-namespace:ServiceLib.Models.Dto;assembly=ServiceLib"
     xmlns:entities="clr-namespace:ServiceLib.Models.Entities;assembly=ServiceLib"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
@@ -42,6 +43,13 @@
     </UserControl.Styles>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Text="Подключение" />
+                <ToggleSwitch Grid.Column="1" OffContent="Zen" OnContent="Pro"
+                    IsChecked="{Binding StatusBarViewModel.ProMode, Mode=TwoWay}" />
+            </Grid>
+            <TextBlock Text="{Binding StatusBarViewModel.PauseLabel}" Foreground="{DynamicResource TropaAmberBrush}"
+                IsVisible="{Binding StatusBarViewModel.PauseLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <!--  Hero Connection Card  -->
             <Border Classes="TropaHeroCard">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
@@ -276,7 +284,37 @@
                         Text="После трёх ошибок — резерв из той же подписки. Сначала измерьте задержку серверов." />
                 </StackPanel>
             </Border>
-            <Expander Header="Режим, маршруты и защита" HorizontalContentAlignment="Stretch">
+            <Expander Header="Быстрый выбор сервера" HorizontalContentAlignment="Stretch">
+                <ListBox MaxHeight="270" ItemsSource="{Binding ProfilesViewModel.ProfileItems}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="dto:ProfileItemModel">
+                            <Border Classes="TropaCard" Padding="12,8">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Remarks}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ConfigType}" Foreground="{DynamicResource TropaSubtleTextBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding DelayVal}" />
+                                        <TextBlock Text="{Binding SpeedVal}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Content="Выбрать" Tag="{Binding IndexId}" Click="ChooseProfile" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Expander>
+            <Border Classes="TropaCard" IsVisible="{Binding StatusBarViewModel.ProMode}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Задержка · последние 20 проверок" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding StatusBarViewModel.QualityHistory}" TextWrapping="Wrap" Foreground="{DynamicResource TropaCyanBrush}" />
+                    <TextBlock Text="Высокая полоса — долгая задержка, × — нет ответа" TextWrapping="Wrap" />
+                    <Button Command="{Binding StatusBarViewModel.PauseFifteen}" Content="Пауза без VPN на 15 минут" />
+                </StackPanel>
+            </Border>
+            <Expander Header="Режим, маршруты и защита" HorizontalContentAlignment="Stretch"
+                IsExpanded="{Binding StatusBarViewModel.ProMode, Mode=OneWay}">
             <StackPanel Spacing="12">
             <CheckBox Content="Подбирать MTU для TUN по сетевому адаптеру" IsChecked="{Binding StatusBarViewModel.AdaptiveMtu, Mode=TwoWay}" />
             <WrapPanel>
