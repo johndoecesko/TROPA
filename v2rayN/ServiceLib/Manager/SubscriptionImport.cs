@@ -1,6 +1,6 @@
 namespace ServiceLib.Manager;
 
-public sealed record ImportOutcome(string Message, string? Group = null, int Count = 0);
+public sealed record ImportOutcome(string Message, string? Group = null, int Count = 0, bool OfferDeviceId = false);
 
 internal static class SubscriptionImport
 {
@@ -23,7 +23,27 @@ internal static class SubscriptionImport
         return uri.Scheme + text[text.IndexOf(':')..(end < 0 ? text.Length : end)];
     }
 
-    internal static async Task<ImportOutcome> Run(Config config, string? input, bool proxy, CancellationToken token)
+    internal static string? Scope(string? url)
+    {
+        if (Parse(url) is not { } parsed || !parsed.StartsWith("https://", StringComparison.Ordinal)) return null;
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(parsed)));
+    }
+
+    internal static string DeviceId(string scope)
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tropa", "SubscriptionIds");
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, scope);
+        if (!File.Exists(path))
+        {
+            using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+            using var writer = new StreamWriter(stream);
+            writer.Write(Guid.NewGuid().ToString("D"));
+        }
+        return Guid.Parse(File.ReadAllText(path)).ToString("D");
+    }
+
+    internal static async Task<ImportOutcome> Run(Config config, string? input, bool proxy, CancellationToken token, bool allowDeviceId = false)
     {
         var url = Parse(input);
         if (url == null) return new("Вставьте одну ссылку подписки, начинающуюся с https://");
@@ -44,6 +64,11 @@ internal static class SubscriptionImport
                     return new("Не удалось сохранить подписку");
                 created = item;
             }
+            if (allowDeviceId && Scope(url) is { } scope && item.ConvertTarget.IsNullOrEmpty())
+            {
+                item.DeviceIdScope = scope;
+                await SQLiteHelper.Instance.UpdateAsync(item);
+            }
             var handler = new SubscriptionHandler(config, proxy, (_, _) => Task.CompletedTask) { DownloadToken = token };
             await handler.UpdateProcess(item.Id);
             var profiles = await ConfigDbQuery.ProfileItems(item.Id) ?? [];
@@ -51,6 +76,8 @@ internal static class SubscriptionImport
             if (handler.Imported && count > 0)
                 return new($"{(created == null ? "Подписка обновлена" : "Подписка добавлена")} · {item.Remarks} · серверов {count}", item.Id, count);
             if (token.IsCancellationRequested) return new("Загрузка прервана. Можно повторить.");
+            if (handler.ProviderMessage != null)
+                return new(handler.ProviderMessage, OfferDeviceId: handler.OfferDeviceId);
             return new(handler.LastStatus switch
             {
                 HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "Провайдер отказал в доступе. Проверьте ссылку и срок подписки.",

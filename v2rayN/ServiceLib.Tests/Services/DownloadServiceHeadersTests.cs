@@ -150,6 +150,14 @@ public class DownloadServiceHeadersTests
         await second.Group.Should().BeEqualTo(first.Group);
         await second.Count.Should().BeEqualTo(2);
         await (await ConfigDbQuery.SubItems()).Count(x => x.Url == server.Url).Should().BeEqualTo(1);
+        const string notice = "vless://00000000-0000-0000-0000-000000000003@0.0.0.0:1#Send%20HWID";
+        server.Content = Convert.ToBase64String(Encoding.UTF8.GetBytes(notice));
+        var blocked = await SubscriptionImport.Run(config, server.Url, false, limit.Token);
+        await blocked.Message.Contains("HWID").Should().BeTrue();
+        await blocked.Count.Should().BeEqualTo(0);
+        await (await ConfigDbQuery.ProfileItems(first.Group!)).Count.Should().BeEqualTo(2);
+        server.Content = links + "\n" + notice;
+        await (await SubscriptionImport.Run(config, server.Url, false, limit.Token)).Count.Should().BeEqualTo(2);
         server.Content = "expired";
         var failed = await SubscriptionImport.Run(config, server.Url, false, limit.Token);
         await failed.Count.Should().BeEqualTo(0);
@@ -157,6 +165,20 @@ public class DownloadServiceHeadersTests
         var invalid = await SubscriptionImport.Run(config, server.Url + "?bad", false, limit.Token);
         await invalid.Count.Should().BeEqualTo(0);
         await (await ConfigDbQuery.SubItems()).Any(x => x.Url == server.Url + "?bad").Should().BeFalse();
+    }
+
+    [Test]
+    public async Task ConsentIsBoundToOneHttpsSubscription()
+    {
+        var item = new ServiceLib.Models.Entities.SubItem { Url = "https://example.org/a" };
+        await item.SendDeviceId.Should().BeFalse();
+        item.SendDeviceId = true;
+        await item.SendDeviceId.Should().BeTrue();
+        item.Url = "https://example.org/b";
+        await item.SendDeviceId.Should().BeFalse();
+        item.Url = "http://localhost/sub";
+        item.SendDeviceId = true;
+        await item.SendDeviceId.Should().BeFalse();
     }
 
     private sealed class SubscriptionHttpServer : IAsyncDisposable

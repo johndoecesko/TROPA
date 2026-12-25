@@ -175,6 +175,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         if (_dashboardView is null)
         {
             _dashboardView = new DashboardView { ViewModel = ViewModel };
+            _dashboardView.TransferRequested += () => MenuBackupAndRestore_Click(this, new RoutedEventArgs());
             _dashboardView.NavigateToServersRequested += () => NavigateTo(NavSection.Servers);
             _dashboardView.NavigateToLogsRequested += () => NavigateTo(NavSection.Logs);
         }

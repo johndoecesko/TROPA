@@ -28,7 +28,15 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
 
     private async void MenuLocalBackup_Click(object? sender, RoutedEventArgs e)
     {
-        var fileName = await UI.SaveFileDialog("Zip|*.zip");
+        if (ViewModel == null) return;
+        var encrypted = protectCopy.IsChecked == true;
+        if (encrypted && (copyPassword.Text?.Length ?? 0) < 12)
+        {
+            ViewModel.OperationMsg = "Введите пароль длиной не менее 12 символов.";
+            copyPassword.Focus();
+            return;
+        }
+        var fileName = await UI.SaveFileDialog(encrypted ? "TROPA|*.tropa" : "Zip|*.zip", "Tropa-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
         if (fileName.IsNullOrEmpty())
         {
             return;
@@ -46,7 +54,11 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
             copyPassword.Text = "";
             await ViewModel.LocalProtected(fileName.EndsWith(".tropa", StringComparison.OrdinalIgnoreCase) ? fileName : fileName + ".tropa", password, false);
         }
-        else await ViewModel.LocalBackup(fileName);
+        else
+        {
+            await ConfigTextHandler.SaveConfig();
+            await ViewModel.LocalBackup(fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? fileName : fileName + ".zip");
+        }
     }
 
     private async void MenuLocalRestore_Click(object? sender, RoutedEventArgs e)
@@ -58,7 +70,21 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
         }
 
         if (ViewModel == null) return;
-        if (protectCopy.IsChecked == true || fileName.EndsWith(".tropa", StringComparison.OrdinalIgnoreCase))
+        var encrypted = fileName.EndsWith(".tropa", StringComparison.OrdinalIgnoreCase);
+        if (!encrypted && !fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            ViewModel.OperationMsg = "Выберите копию .tropa или .zip";
+            return;
+        }
+        if (encrypted && (copyPassword.Text?.Length ?? 0) < 12)
+        {
+            protectCopy.IsChecked = true;
+            ViewModel.OperationMsg = "Введите пароль копии и повторите импорт.";
+            copyPassword.Focus();
+            return;
+        }
+        if (await UI.ShowYesNo("Заменить настройки, серверы и подписки данными из копии? TROPA перезапустится.") != ButtonResult.Yes) return;
+        if (encrypted)
         {
             var password = copyPassword.Text ?? "";
             copyPassword.Text = "";

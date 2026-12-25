@@ -43,11 +43,12 @@
     </UserControl.Styles>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="14">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
                 <TextBlock FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Text="Подключение" />
                 <Button Grid.Column="1" Name="showSubscription" Content="＋ Добавить подписку"
                     FontWeight="SemiBold" Padding="16,9" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" />
-                <ToggleSwitch Grid.Column="2" OffContent="Zen" OnContent="Pro"
+                <Button Grid.Column="2" Name="transferSettings" Content="Экспорт / импорт" ToolTip.Tip="Перенести настройки, подписки и серверы" />
+                <ToggleSwitch Grid.Column="3" OffContent="Zen" OnContent="Pro"
                     IsChecked="{Binding StatusBarViewModel.ProMode, Mode=TwoWay}" />
             </Grid>
             <Border Name="subscriptionPanel" Classes="TropaCard" IsVisible="False">
@@ -65,6 +66,7 @@
                     <TextBlock Name="subscriptionResult" TextWrapping="Wrap" Foreground="{DynamicResource TropaTitleTextBrush}" />
                     <WrapPanel>
                         <Button Name="importSubscription" IsVisible="False" Content="Загрузить серверы" FontWeight="SemiBold" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" Padding="14,9" />
+                        <Button Name="allowSubscriptionId" IsVisible="False" Content="Разрешить HWID и загрузить" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" />
                         <Button Name="cancelSubscription" IsVisible="False" Content="Отменить" />
                         <Button Name="openImported" IsVisible="False" Content="Выбрать сервер" />
                     </WrapPanel>

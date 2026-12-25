@@ -6,6 +6,7 @@ namespace v2rayN.Desktop.Views;
 
 public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
 {
+    public event Action? TransferRequested;
     public event Action? NavigateToServersRequested;
 
     public event Action? NavigateToLogsRequested;
@@ -13,6 +14,7 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
     public DashboardView()
     {
         InitializeComponent();
+        transferSettings.Click += (_, _) => TransferRequested?.Invoke();
         InitSubscriptionPanel();
 
         if (Utils.IsNonWindows() && cmbSystemProxy.Items.IsReadOnly == false)
@@ -99,7 +101,7 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
             if (active != null) return;
             subscriptionInput.Text = "";
             subscriptionResult.Text = "";
-            openImported.IsVisible = subscriptionPanel.IsVisible = false;
+            allowSubscriptionId.IsVisible = openImported.IsVisible = subscriptionPanel.IsVisible = false;
         };
         pasteSubscription.Click += async (_, _) =>
         {
@@ -124,21 +126,23 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         subscriptionInput.PropertyChanged += (_, e) =>
         {
             if (e.Property != TextBox.TextProperty || active != null) return;
-            openImported.IsVisible = false;
+            allowSubscriptionId.IsVisible = openImported.IsVisible = false;
             importSubscription.IsVisible = !string.IsNullOrWhiteSpace(subscriptionInput.Text);
             subscriptionResult.Text = importSubscription.IsVisible ? "Нажмите Enter или «Загрузить серверы»." : "";
         };
-        async Task Submit()
+        allowSubscriptionId.Click += async (_, _) => await Submit(true);
+        async Task Submit(bool allowDeviceId = false)
         {
             if (active != null || ViewModel == null) return;
             active = new CancellationTokenSource();
             subscriptionInput.IsEnabled = pasteSubscription.IsEnabled = closeSubscription.IsEnabled = false;
-            importSubscription.IsVisible = openImported.IsVisible = false;
+            allowSubscriptionId.IsVisible = importSubscription.IsVisible = openImported.IsVisible = false;
             cancelSubscription.IsVisible = true;
             subscriptionResult.Text = "Загружаем серверы…";
             try
             {
-                var result = await ViewModel.QuickImportAsync(subscriptionInput.Text, active.Token);
+                var result = await ViewModel.QuickImportAsync(subscriptionInput.Text, active.Token, allowDeviceId);
+                allowSubscriptionId.IsVisible = result.OfferDeviceId;
                 subscriptionResult.Text = result.Message;
                 if (result.Count > 0)
                 {
@@ -151,7 +155,7 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
                 active.Dispose();
                 active = null;
                 subscriptionInput.IsEnabled = pasteSubscription.IsEnabled = closeSubscription.IsEnabled = true;
-                importSubscription.IsVisible = !string.IsNullOrWhiteSpace(subscriptionInput.Text);
+                importSubscription.IsVisible = !allowSubscriptionId.IsVisible && !string.IsNullOrWhiteSpace(subscriptionInput.Text);
                 cancelSubscription.IsVisible = false;
             }
         }

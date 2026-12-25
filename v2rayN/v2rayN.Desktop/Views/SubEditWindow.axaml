@@ -229,6 +229,7 @@
                         Margin="{StaticResource Margin4}"
                         Text="{x:Static resx:ResUI.SubRequestHeadersTips}"
                         TextWrapping="Wrap" />
+                    <CheckBox Content="Передавать случайный HWID этой подписки при обновлении" IsChecked="{Binding SelectedSource.SendDeviceId, Mode=TwoWay}" />
                 </StackPanel>
 
                 <TextBlock

@@ -9,12 +9,16 @@ public class SubscriptionHandler(
     private readonly bool _blProxy = blProxy;
 
     internal HttpStatusCode? LastStatus { get; private set; }
+    internal string? ProviderMessage { get; private set; }
+    internal bool OfferDeviceId { get; private set; }
     internal bool Imported { get; private set; }
     internal CancellationToken DownloadToken { get; init; }
 
     public async Task UpdateProcess(string subId)
     {
         Imported = false;
+        ProviderMessage = null;
+        OfferDeviceId = false;
         LastStatus = null;
         await updateFunc?.Invoke(false, ResUI.MsgUpdateSubscriptionStart);
         var subItem = await ConfigDbQuery.SubItems();
@@ -70,6 +74,21 @@ public class SubscriptionHandler(
                         metadataHeaders = processor.MainResponseHeaders;
                     }
 
+                    var placeholders = OnlyPlaceholders(result, out var mentionsId);
+                    if (placeholders || processor.MainResponseHeaders.TryGetValue("x-hwid-not-supported", out var missing)
+                        && (missing == "1" || string.Equals(missing, "true", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var needsId = mentionsId || processor.MainResponseHeaders.ContainsKey("x-hwid-not-supported");
+                        OfferDeviceId = needsId && item.MoreUrl.IsNullOrEmpty() && !item.SendDeviceId && item.ConvertTarget.IsNullOrEmpty()
+                            && SubscriptionImport.Scope(item.Url) != null;
+                        ProviderMessage = OfferDeviceId
+                            ? $"Провайдер {new Uri(item.Url).IdnHost} требует HWID. Разрешить передачу случайного ID этой подписки при загрузке и обновлениях? Это может занять место устройства."
+                            : needsId ? "Провайдер не выдал серверы. Проверьте лимит устройств и поддержку HWID у провайдера."
+                            : "Вместо серверов провайдер прислал служебные записи. Проверьте условия подписки.";
+                        await updateFunc(false, hashCode + ProviderMessage);
+                        break;
+                    }
+
                     // Retrying only helps when the server answered; skip it on network errors.
                     var canRetry = !isLastAttempt && processor.MainResponseReceived;
 
@@ -114,6 +133,23 @@ public class SubscriptionHandler(
 
         Imported = successCount > 0;
         await updateFunc?.Invoke(successCount > 0, $"{ResUI.MsgUpdateSubscriptionEnd}");
+    }
+
+    internal static bool OnlyPlaceholders(string content, out bool mentionsId)
+    {
+        mentionsId = false;
+        if (string.IsNullOrWhiteSpace(content)) return false;
+        var text = content.Contains("://") ? content : Utils.Base64Decode(content);
+        if (!text.Contains("0.0.0.0:1")) return false;
+        var found = false;
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Uri.TryCreate(line, UriKind.Absolute, out var uri) || uri.Scheme != "vless"
+                || uri.Host != "0.0.0.0" || uri.Port != 1) return false;
+            found = true;
+            mentionsId |= Uri.UnescapeDataString(uri.Fragment).Contains("hwid", StringComparison.OrdinalIgnoreCase);
+        }
+        return found;
     }
 
     private bool IsValidSubscription(SubItem item, string subId)
@@ -307,7 +343,18 @@ public class SubscriptionHandler(
             //        directDownloadService,
             //    proxyDownloadService,
             //    ];
-            var handler = HttpClientHelper.Instance.CreateFallbackHandler(_handler._blProxy, new());
+            HttpMessageHandler handler;
+            if (_item.SendDeviceId && _item.ConvertTarget.IsNullOrEmpty() && _item.MoreUrl.IsNullOrEmpty())
+            {
+                var direct = HttpClientHelper.CreateSocketsHttpHandler(_handler._blProxy);
+                direct.AllowAutoRedirect = false;
+                handler = direct;
+                requestHeaders.TryAdd("X-Hwid", SubscriptionImport.DeviceId(_item.DeviceIdScope!));
+                requestHeaders.TryAdd("X-Device-OS", Environment.OSVersion.Platform == PlatformID.Win32NT ? "Windows" : "Unix");
+                requestHeaders.TryAdd("X-Device-Model", "Desktop");
+                if (_item.UserAgent.IsNullOrEmpty()) userAgent = $"Tropa/{Utils.GetVersionInfo()}";
+            }
+            else handler = HttpClientHelper.Instance.CreateFallbackHandler(_handler._blProxy, new());
             var headersHandler = HttpRequestHeadersHelper.CreateHandler(handler, userAgent, "*/*", requestHeaders);
             return
             [

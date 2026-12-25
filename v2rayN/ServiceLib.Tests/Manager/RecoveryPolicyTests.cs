@@ -80,15 +80,27 @@ public class RecoveryPolicyTests
         {
             using (var sql = new SQLite.SQLiteConnection(db, false))
             {
-                sql.Execute("create table servers(id integer)");
-                sql.Execute("insert into servers values (42)");
+                sql.CreateTable<SubItem>();
+                sql.CreateTable<ProfileItem>();
+                sql.Insert(new SubItem { Id = "group1", Url = "https://example.org/sub", Remarks = "Group" });
+                sql.Insert(new ProfileItem { IndexId = "selected", Subid = "group1", IsSub = true, Address = "example.org", Port = 443 });
             }
-            File.WriteAllText(json, "{}");
+            File.WriteAllText(json, """{"IndexId":"selected"}""");
             ProtectedBackup.SaveFrom(folder, path, "test-password-123");
             var data = ProtectedBackup.Read(path, "test-password-123");
             using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(data));
             await zip.Entries.Count.Should().BeEqualTo(2);
-            await (zip.GetEntry("guiNDB.db")!.Length > 0).Should().BeTrue();
+            var unpacked = Path.Combine(folder, "restored");
+            try
+            {
+                System.IO.Compression.ZipFileExtensions.ExtractToDirectory(zip, unpacked);
+                using var restored = new SQLite.SQLiteConnection(Path.Combine(unpacked, "guiNDB.db"), false);
+                var selected = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(unpacked, Global.ConfigFileName))).RootElement.GetProperty("IndexId").GetString();
+                var profile = restored.Get<ProfileItem>(selected);
+                await restored.Get<SubItem>(profile.Subid).Url.Should().BeEqualTo("https://example.org/sub");
+                await profile.Port.Should().BeEqualTo(443);
+            }
+            finally { if (Directory.Exists(unpacked)) Directory.Delete(unpacked, true); }
         }
         finally
         {

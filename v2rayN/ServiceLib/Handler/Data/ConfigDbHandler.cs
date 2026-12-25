@@ -1429,6 +1429,8 @@ public static class ConfigDbHandler
                     return;
                 }
 
+                if (isSub && profileItem.Address == "0.0.0.0" && profileItem.Port == 1) return;
+
                 //exist sub items //filter
                 if (isSub && subid.IsNotEmpty() && subFilter.IsNotEmpty())
                 {

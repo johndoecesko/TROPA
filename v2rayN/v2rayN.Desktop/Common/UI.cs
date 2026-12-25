@@ -34,7 +34,7 @@ internal class UI
         return files.FirstOrDefault()?.TryGetLocalPath();
     }
 
-    public static async Task<string?> SaveFileDialog(string filter)
+    public static async Task<string?> SaveFileDialog(string filter, string? suggestedName = null)
     {
         var sp = GetStorageProvider();
         if (sp is null)
@@ -43,8 +43,12 @@ internal class UI
         }
 
         // Start async operation to open the dialog.
+        var ext = suggestedName == null ? null : filter.Split('|').Last().TrimStart('*', '.');
         var files = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
         {
+            SuggestedFileName = suggestedName,
+            DefaultExtension = ext,
+            FileTypeChoices = ext == null ? null : [new FilePickerFileType(ext.ToUpperInvariant()) { Patterns = ["*." + ext] }],
         });
 
         return files?.TryGetLocalPath();

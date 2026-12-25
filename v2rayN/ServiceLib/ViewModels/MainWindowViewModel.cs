@@ -690,7 +690,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
     }
 
-    public async Task<ImportOutcome> QuickImportAsync(string? input, CancellationToken cancel)
+    public async Task<ImportOutcome> QuickImportAsync(string? input, CancellationToken cancel, bool allowDeviceId = false)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         limit.CancelAfter(TimeSpan.FromSeconds(60));
@@ -698,7 +698,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         var proxy = StatusBarViewModel.BlConnected;
         try
         {
-            var result = await Task.Run(() => SubscriptionImport.Run(_config, input, proxy, limit.Token));
+            var result = await Task.Run(() => SubscriptionImport.Run(_config, input, proxy, limit.Token, allowDeviceId));
             if (result.Group == null)
             {
                 NoticeManager.Instance.EnqueueWarning(result.Message);

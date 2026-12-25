@@ -17,6 +17,16 @@ public class SubItem
 
     public string? RequestHeaders { get; set; }
 
+    public string? DeviceIdScope { get; set; }
+
+    [Ignore]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool SendDeviceId
+    {
+        get => DeviceIdScope != null && DeviceIdScope == SubscriptionImport.Scope(Url);
+        set => DeviceIdScope = value ? SubscriptionImport.Scope(Url) : null;
+    }
+
     public int Sort { get; set; }
 
     public string? Filter { get; set; }
