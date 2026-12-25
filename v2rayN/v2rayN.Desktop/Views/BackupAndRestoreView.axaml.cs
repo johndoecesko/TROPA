@@ -35,11 +35,16 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
         }
 
         if (ViewModel == null) return;
+        if (protectCopy.IsChecked != true && fileName.EndsWith(".tropa", StringComparison.OrdinalIgnoreCase))
+        {
+            ViewModel.OperationMsg = "Для .tropa включите шифрование и введите пароль";
+            return;
+        }
         if (protectCopy.IsChecked == true)
         {
             var password = copyPassword.Text ?? "";
             copyPassword.Text = "";
-            await ViewModel.LocalProtected(fileName.EndsWith(".tropa") ? fileName : fileName + ".tropa", password, false);
+            await ViewModel.LocalProtected(fileName.EndsWith(".tropa", StringComparison.OrdinalIgnoreCase) ? fileName : fileName + ".tropa", password, false);
         }
         else await ViewModel.LocalBackup(fileName);
     }

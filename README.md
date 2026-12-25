@@ -12,7 +12,7 @@
 [Xray](https://github.com/XTLS/Xray-core) и [sing-box](https://github.com/SagerNet/sing-box).
 
 - [Скачать Tropa для компьютера](https://github.com/johndoecesko/TROPA/releases/latest). Для Windows x64 с главным экраном Zen выберите архив `Tropa-windows-64-desktop.zip`.
-- [Проверка соединения, автосмена сервера и Kill Switch в 8.3](docs/connection-8.3.md).
+- [Что нового в Tropa 9.0 Preview для Windows x64](docs/tropa-9.md) и [инструкция по подключению](docs/connection-8.3.md).
 - Фирменный стиль, цвета и значки: [docs/brand](docs/brand/README.md).
 - Весь код и основная работа принадлежат авторам upstream-проекта
   [2dust/v2rayN](https://github.com/2dust/v2rayN) и участникам сообщества; лицензия сохранена (см. `LICENSE`).

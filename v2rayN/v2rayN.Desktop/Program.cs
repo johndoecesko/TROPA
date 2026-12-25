@@ -14,6 +14,30 @@ internal class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Smoke test compiled views without loading user configuration or touching OS routes.
+        if (args is ["--check-views"] && OperatingSystem.IsWindows())
+        {
+            try
+            {
+                BuildAvaloniaApp().SetupWithoutStarting();
+                var dashboard = new Views.DashboardView();
+                var backup = new Views.BackupAndRestoreView();
+                dashboard.Measure(new Avalonia.Size(920, 720));
+                backup.Measure(new Avalonia.Size(900, 600));
+                if (dashboard.FindControl<Button>("saveRoute") == null ||
+                    dashboard.FindControl<Button>("checkConnection") == null ||
+                    backup.FindControl<TextBox>("copyPassword") == null)
+                    throw new InvalidOperationException("Missing controls");
+                Environment.ExitCode = 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex);
+                Environment.ExitCode = 1;
+            }
+            return;
+        }
+
         try
         {
             if (OnStartup(args) == false)

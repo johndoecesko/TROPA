@@ -31,6 +31,16 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         {
             if (personalRoutes.SelectedIndex >= 0) await Edit(-1, personalRoutes.SelectedIndex);
         };
+        externalDns.Click += (_, _) => OpenTest("https://www.dnsleaktest.com/");
+        externalIPv6.Click += (_, _) => OpenTest("https://test-ipv6.com/");
+        suggestPeer.Click += async (_, _) =>
+        {
+            if (ViewModel != null) await ViewModel.StatusBarViewModel.PickMeasuredServer(ViewModel.ProfilesViewModel, false);
+        };
+        switchPeer.Click += async (_, _) =>
+        {
+            if (ViewModel != null) await ViewModel.StatusBarViewModel.PickMeasuredServer(ViewModel.ProfilesViewModel, true);
+        };
         checkConnection.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.DiagnoseAsync(false); };
         restartConnection.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.DiagnoseAsync(true); };
         copyReport.Click += async (_, _) =>
@@ -73,6 +83,12 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
                 .Subscribe(sample => speedGraph.PushSample(sample.ProxyDown, sample.ProxyUp))
                 .DisposeWith(disposables);
         });
+    }
+
+    private static void OpenTest(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception) { NoticeManager.Instance.EnqueueWarning("Не удалось открыть браузер"); }
     }
 
     private async void ChooseProfile(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

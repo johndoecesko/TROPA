@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 
 
 class Endpoint(BaseHTTPRequestHandler):
@@ -30,7 +31,7 @@ def check(core, folder, http_port):
     with tempfile.TemporaryDirectory() as work:
         Path(work, "test.json").write_text(json.dumps(config))
         for attempt in range(2):
-            process = subprocess.Popen([exe, "run", "-c", "test.json"], cwd=work, stdout=subprocess.DEVNULL)
+            process = subprocess.Popen([exe, "run", "-c", "test.json"], cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 for _ in range(60):
                     if process.poll() is not None:
@@ -47,9 +48,68 @@ def check(core, folder, http_port):
             finally:
                 process.terminate()
                 process.wait(timeout=5)
-            if socket.socket().connect_ex(("127.0.0.1", port)) == 0:
-                raise RuntimeError("port remained open")
+            with socket.socket() as closed:
+                closed.settimeout(.3)
+                if closed.connect_ex(("127.0.0.1", port)) == 0:
+                    raise RuntimeError("port remained open")
     print(core, "204 / stopped / restarted / 204")
+
+
+def check_tunnel(folder, http_port):
+    """Two independent loopback processes. Refuse success if bypassing a stopped relay."""
+    def reserve():
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            return sock.getsockname()[1]
+
+    def probe(port):
+        result = subprocess.run(["curl.exe", "--noproxy", "invalid.test", "--max-time", "2",
+                                 "--socks5", f"127.0.0.1:{port}", "-s", "-o", "NUL",
+                                 "-w", "%{http_code}", f"http://127.0.0.1:{http_port}/generate_204"],
+                                capture_output=True)
+        return result.returncode == 0 and result.stdout == b"204"
+
+    def start(name, config, work):
+        exe = next(folder.rglob(name + ".exe")).resolve()
+        Path(work, name + ".json").write_text(json.dumps(config))
+        return subprocess.Popen([exe, "run", "-c", name + ".json"], cwd=work,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def verify(client, relay, port):
+        for _ in range(5):
+            if relay.poll() is not None or client.poll() is not None:
+                raise RuntimeError("local relay failed to start")
+            if probe(port):
+                return
+            time.sleep(.15)
+        raise RuntimeError("VLESS relay was not reachable")
+
+    local, remote = reserve(), reserve()
+    credential = str(uuid.uuid4())
+    server_config = dict(inbounds=[dict(listen="127.0.0.1", listen_port=remote, type="vless",
+                           users=[dict(uuid=credential)])], outbounds=[dict(type="direct")])
+    endpoint = dict(address="127.0.0.1", port=remote, users=[dict(id=credential, encryption="none")])
+    client_config = dict(inbounds=[dict(protocol="socks", listen="127.0.0.1", port=local,
+                                       settings=dict(auth="noauth"))],
+                         outbounds=[dict(protocol="vless", settings=dict(vnext=[endpoint]))])
+    with tempfile.TemporaryDirectory() as work:
+        relay = start("sing-box", server_config, work)
+        client = None
+        try:
+            client = start("xray", client_config, work)
+            verify(client, relay, local)
+            relay.terminate()
+            relay.wait(timeout=5)
+            if probe(local):
+                raise RuntimeError("unexpected direct fallback")
+            relay = start("sing-box", server_config, work)
+            verify(client, relay, local)
+        finally:
+            for proc in (client, relay):
+                if proc is not None and proc.poll() is None:
+                    proc.terminate()
+                    proc.wait(timeout=5)
+    print("VLESS Xray -> sing-box: 204 / relay down / request failed / relay up / 204")
 
 
 if __name__ == "__main__":
@@ -57,4 +117,5 @@ if __name__ == "__main__":
         threading.Thread(target=server.serve_forever, daemon=True).start()
         for name in ("xray", "sing-box"):
             check(name, Path(sys.argv[1]), server.server_port)
+        check_tunnel(Path(sys.argv[1]), server.server_port)
         server.shutdown()

@@ -46,6 +46,7 @@ public static class ProtectedBackup
     {
         if (password.Length < 12) throw new ArgumentException("Для копии нужно не менее 12 символов");
         using var buffer = new MemoryStream();
+        if (!File.Exists(Path.Combine(folder, "guiNDB.db"))) throw new InvalidDataException("Нет базы профилей");
         var temp = Path.Combine(Path.GetTempPath(), $"tropa-{Guid.NewGuid():N}.sqlite");
         try
         {

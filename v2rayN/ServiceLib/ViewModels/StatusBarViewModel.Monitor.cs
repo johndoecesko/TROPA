@@ -100,6 +100,33 @@ public partial class StatusBarViewModel
         catch (Exception) { Checks = "Не удалось выполнить проверку. Проверьте адрес теста задержки."; }
     }
 
+    [Reactive] public partial string Recommendation { get; set; } = "";
+
+    public async Task PickMeasuredServer(ProfilesViewModel profiles, bool apply)
+    {
+        var generation = _generation;
+        var active = await ConfigTextHandler.GetDefaultServer();
+        if (active == null || string.IsNullOrWhiteSpace(active.Subid) || active.IsComplex() || EnableAether)
+        {
+            Recommendation = "Выберите обычный сервер подписки без Aether";
+            return;
+        }
+        var peers = await ConfigDbQuery.ProfileItems(active.Subid) ?? [];
+        var results = await ProfileExManager.Instance.GetProfileExs();
+        var target = _recovery.Select(active, peers, results, DateTimeOffset.UtcNow);
+        if (generation != _generation || _config.IndexId != active.IndexId) return;
+        var peer = peers.FirstOrDefault(x => x.IndexId == target);
+        if (target == null || peer == null)
+        {
+            Recommendation = "Нет измеренного резерва. Проверьте задержку серверов подписки.";
+            return;
+        }
+        var caption = $"{peer.Remarks} · {ProfileExManager.Instance.GetTestDelay(target)} мс";
+        if (!apply) { Recommendation = "Рекомендуемый резерв · " + caption; return; }
+        await profiles.SetDefaultServer(target);
+        Recommendation = "Запрошено переключение · " + caption;
+    }
+
     public string[] QualityNames => NetworkPreferences.Names;
     [Reactive] public partial int QualityIndex { get; set; }
     [Reactive] public partial bool AdaptiveMtu { get; set; }
@@ -124,6 +151,7 @@ public partial class StatusBarViewModel
     internal static bool WakeDetected(DateTimeOffset previous, DateTimeOffset now) =>
         previous != default && (now < previous || now - previous > TimeSpan.FromSeconds(15));
     private int _generation;
+    private int _wifiGeneration;
     private bool _reloading;
     private bool _busy;
     private string? _loadedId;
@@ -164,6 +192,7 @@ public partial class StatusBarViewModel
     public async Task RememberWifiAsync(bool clear)
     {
         var item = _config.SystemProxyItem;
+        _wifiGeneration++;
         if (clear)
         {
             item.WifiProfiles = null;
@@ -181,9 +210,10 @@ public partial class StatusBarViewModel
 
     private async Task ApplyWifiAsync()
     {
+        var version = ++_wifiGeneration;
         if (_config.SystemProxyItem.WifiProfiles is not { Count: > 0 }) return;
         var key = await NetworkPreferences.WifiKey();
-        if (key != null && _config.SystemProxyItem.WifiProfiles is { } entries &&
+        if (version == _wifiGeneration && key != null && _config.SystemProxyItem.WifiProfiles is { } entries &&
             entries.TryGetValue(key, out var profile) && profile >= 0 && profile < QualityNames.Length)
             QualityIndex = profile;
     }
@@ -205,6 +235,7 @@ public partial class StatusBarViewModel
         BlConnected = false;
         RouteActive = IsTrafficRouted;
         TrayAction = RouteActive ? "Отключить" : "Подключить";
+        Recommendation = "";
         if (RouteActive)
         {
             _resumeAt = null;
@@ -237,6 +268,7 @@ public partial class StatusBarViewModel
         if (WakeDetected(_lastTick, tick))
         {
             _recovery.Reset();
+            _ = ApplyWifiAsync();
             ResetVerification();
         }
         _lastTick = tick;
@@ -282,7 +314,7 @@ public partial class StatusBarViewModel
             var candidates = await ConfigDbQuery.ProfileItems(active.Subid);
             var target = _recovery.Select(active, candidates ?? [],
                 await ProfileExManager.Instance.GetProfileExs(), DateTimeOffset.UtcNow);
-            if (target == null || !Current() || !AutoFailover || EnableAether) return;
+            if (target == null || !Current() || !AutoFailover || QualityIndex == 6 || EnableAether) return;
             ConnectionStateDisplay = "Смена сервера";
             await profiles.SetDefaultServer(target);
         }

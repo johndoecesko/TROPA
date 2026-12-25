@@ -45,6 +45,7 @@ public static class QuickRoutes
         if (custom == null || custom.Count == 0) return original;
         var active = custom.Where(r => r.Enabled && (r.Process == null || tun)).ToList();
         if (active.Count == 0) return original;
+        // Never mutate database presets or the user's subscription on a rebuild.
         var result = original == null ? new RoutingItem() : JsonUtils.DeepCopy(original);
         if (!string.IsNullOrWhiteSpace(result.RuleSet))
             active.AddRange(JsonUtils.Deserialize<List<RulesItem>>(result.RuleSet) ?? throw new InvalidDataException("Правила"));

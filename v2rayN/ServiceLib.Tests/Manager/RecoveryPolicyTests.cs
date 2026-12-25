@@ -6,6 +6,32 @@ namespace ServiceLib.Tests.Manager;
 public class RecoveryPolicyTests
 {
     [Test]
+    public async Task GamingAndSpeedRankDifferentPeers()
+    {
+        var policy = new RecoveryPolicy();
+        ProfileItem Peer(string id) => new() { IndexId = id, ConfigType = EConfigType.VLESS, Subid = "group" };
+        var peers = new[] { Peer("a"), Peer("fast"), Peer("near") };
+        ProfileExItem[] results = [new() { IndexId = "fast", Speed = 150, Delay = 150 },
+            new() { IndexId = "near", Speed = 1, Delay = 20 }];
+        policy.Profile = 1;
+        await policy.Select(peers[0], peers, results, DateTimeOffset.UtcNow).Should().BeEqualTo("fast");
+        policy.Profile = 3;
+        await policy.Select(peers[0], peers, results, DateTimeOffset.UtcNow).Should().BeEqualTo("near");
+    }
+
+    [Test]
+    public async Task PreferencesSurviveSerialization()
+    {
+        var item = new SystemProxyItem { AdaptiveMtu = true, ProMode = true, QualityProfile = 3,
+            WifiProfiles = new() { ["station"] = 2 }, QuickRoutes = [QuickRoutes.Create("example.org", false, 1)] };
+        var config = new Config { SystemProxyItem = item };
+        var copy = JsonUtils.Deserialize<Config>(JsonUtils.Serialize(config))!;
+        await copy.SystemProxyItem.QualityProfile.Should().BeEqualTo(3);
+        await copy.SystemProxyItem.WifiProfiles!["station"].Should().BeEqualTo(2);
+        await copy.SystemProxyItem.QuickRoutes![0].OutboundTag.Should().BeEqualTo(Global.DirectTag);
+    }
+
+    [Test]
     public async Task BackupContainsSnapshotAndConfigOnly()
     {
         var folder = Directory.CreateTempSubdirectory("tropa-copy-").FullName;

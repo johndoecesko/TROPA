@@ -35,7 +35,7 @@ public static class NetworkPreferences
             using var timeout = new CancellationTokenSource(3000);
             try { await proc.WaitForExitAsync(timeout.Token); }
             catch (OperationCanceledException) { proc.Kill(); return null; }
-            var match = Regex.Match(await text, @"(?m)^\s*SSID\s*:\s*([^\r\n]+)");
+            var match = Regex.Match(await text, @"(?m)^[ \t]*SSID[ \t]*:[ \t]*([^\r\n]+)");
             if (!match.Success || match.Groups[1].Value.Contains('�')) return null;
             return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                 Encoding.UTF8.GetBytes(match.Groups[1].Value.Trim())));

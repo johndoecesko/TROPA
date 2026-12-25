@@ -285,6 +285,12 @@
                 </StackPanel>
             </Border>
             <Expander Header="Быстрый выбор сервера" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="8">
+                    <WrapPanel>
+                        <Button Name="suggestPeer" Content="Подобрать резерв" />
+                        <Button Name="switchPeer" Content="Перейти на лучший резерв" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding StatusBarViewModel.Recommendation}" TextWrapping="Wrap" />
                 <ListBox MaxHeight="270" ItemsSource="{Binding ProfilesViewModel.ProfileItems}">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="dto:ProfileItemModel">
@@ -304,6 +310,7 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+                </StackPanel>
             </Expander>
             <Border Classes="TropaCard" IsVisible="{Binding StatusBarViewModel.ProMode}">
                 <StackPanel Spacing="6">
@@ -497,6 +504,11 @@
                         <Button Name="checkConnection" Content="Проверить" />
                         <Button Name="restartConnection" Content="Перезапустить ядро" />
                         <Button Name="copyReport" Content="Скопировать отчёт" />
+                    </WrapPanel>
+                    <TextBlock TextWrapping="Wrap" Text="Внешние проверки открываются в браузере. Сервис увидит IP браузера. Сравните результаты с ожидаемыми маршрутами." />
+                    <WrapPanel>
+                        <Button Name="externalDns" Content="Проверить DNS · dnsleaktest.com" />
+                        <Button Name="externalIPv6" Content="Проверить IPv6 · test-ipv6.com" />
                     </WrapPanel>
                 </StackPanel>
             </Expander>
