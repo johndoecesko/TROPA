@@ -30,12 +30,28 @@ internal class Program
                     dashboard.FindControl<TextBox>("subscriptionInput")?.PasswordChar != '●' ||
                     dashboard.FindControl<Button>("saveRoute") == null ||
                     dashboard.FindControl<Button>("checkConnection") == null ||
-                    dashboard.FindControl<Button>("connectAuto") == null ||
+                    dashboard.FindControl<ToggleSwitch>("connectAuto") == null ||
                     dashboard.FindControl<Button>("cancelAuto") == null ||
                     dashboard.FindControl<Button>("surveyPeers") == null ||
                     settings.FindControl<Button>("portableUpdate") == null ||
                     backup.FindControl<TextBox>("copyPassword") == null)
                     throw new InvalidOperationException("Missing controls");
+                var host = new Window { ShowInTaskbar = false, ShowActivated = false, Opacity = 0, Width = 480, Height = 485, Content = dashboard };
+                host.Show();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var power = dashboard.FindControl<Button>("btnPower")!;
+                var details = dashboard.FindControl<ScrollViewer>("details")!;
+                dashboard.FindControl<TextBlock>("txtConnectionState")!.Text = "Проверка соединения";
+                dashboard.FindControl<TextBlock>("txtPowerAction")!.Text = "Автоподключение";
+                host.UpdateLayout();
+                var powerY = power.TranslatePoint(default, dashboard)?.Y;
+                details.Offset = new Avalonia.Vector(0, 400);
+                host.UpdateLayout();
+                if (powerY == null || powerY != power.TranslatePoint(default, dashboard)?.Y ||
+                    power.Bounds.Height < 40 || details.Bounds.Height < 100 || details.Offset.Y == 0)
+                    throw new InvalidOperationException("Compact dashboard navigation failed");
+                host.Content = null;
+                host.Close();
                 Environment.ExitCode = 0;
             }
             catch (Exception ex)

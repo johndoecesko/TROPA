@@ -44,7 +44,22 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         {
             if (ViewModel != null) await ViewModel.StatusBarViewModel.PickMeasuredServer(ViewModel.ProfilesViewModel, true);
         };
-        connectAuto.Click += async (_, _) => { if (ViewModel is { } vm) await vm.StatusBarViewModel.AutoConnectAsync(vm.ProfilesViewModel); };
+        connectAuto.IsCheckedChanged += (_, _) =>
+        {
+            if (ViewModel?.StatusBarViewModel is { } bar)
+                UpdateConnectionVisuals(bar.BlConnected, bar.IsConnecting, bar.RouteActive);
+        };
+        btnPower.Click += async (_, _) =>
+        {
+            if (ViewModel is not { } vm) return;
+            var bar = vm.StatusBarViewModel;
+            if (!bar.RouteActive) details.Offset = default;
+            if (bar.RouteActive) await bar.ToggleConnectionAsync();
+            else if (bar.SurveyBusy) bar.CancelSurvey();
+            else if (!bar.HasActiveServer) showSubscription.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            else if (connectAuto.IsChecked == true) await bar.AutoConnectAsync(vm.ProfilesViewModel);
+            else await bar.ToggleConnectionAsync();
+        };
         cancelAuto.Click += (_, _) => ViewModel?.StatusBarViewModel.CancelSurvey();
         surveyPeers.Click += async (_, _) => { if (ViewModel is { } vm) await vm.StatusBarViewModel.SurveyAsync(vm.ProfilesViewModel); };
         surveySpeed.Click += async (_, _) => { if (ViewModel is { } vm) await vm.StatusBarViewModel.SurveyAsync(vm.ProfilesViewModel, true); };
@@ -59,7 +74,7 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         };
         rememberWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(false); };
         forgetWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(true); };
-        btnChooseServer.Click += (_, _) => NavigateToServersRequested?.Invoke();
+        btnChooseServer.Click += (_, _) => { connectAuto.IsChecked = false; NavigateToServersRequested?.Invoke(); };
         btnFaultOtherServer.Click += (_, _) => NavigateToServersRequested?.Invoke();
         btnFaultLogs.Click += (_, _) => NavigateToLogsRequested?.Invoke();
 
@@ -81,6 +96,16 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
                 .Subscribe(t => UpdateConnectionVisuals(t.connected, t.connecting, t.routed))
                 .DisposeWith(disposables);
 
+            this.WhenAnyValue(v => v.ViewModel!.StatusBarViewModel.SurveyBusy,
+                    v => v.ViewModel!.StatusBarViewModel.HasActiveServer,
+                    (busy, hasServer) => (busy, hasServer))
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
+                .Subscribe(_ =>
+                {
+                    var bar = ViewModel.StatusBarViewModel;
+                    UpdateConnectionVisuals(bar.BlConnected, bar.IsConnecting, bar.RouteActive);
+                }).DisposeWith(disposables);
+
             this.WhenAnyValue(v => v.ViewModel!.StatusBarViewModel.ActiveServerDelay)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(UpdateSignalBars)
@@ -99,6 +124,7 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         CancellationTokenSource? active = null;
         showSubscription.Click += (_, _) =>
         {
+            details.Offset = default;
             subscriptionPanel.IsVisible = true;
             subscriptionInput.Focus();
         };
@@ -188,23 +214,15 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
 
     private void UpdateConnectionVisuals(bool connected, bool connecting, bool routed)
     {
-        // An enabled but unverified route must remain disconnectable.
-        var state = connecting
-            ? ZConnectState.Connecting
-            : connected ? ZConnectState.Connected : routed ? ZConnectState.Error : ZConnectState.Disconnected;
-        btnPower.State = state;
-
-        badgeConnection.Classes.Set("Connected", connected);
+        connectAuto.IsEnabled = ViewModel?.StatusBarViewModel.SurveyBusy != true;
         dotConnected.IsVisible = connected;
         dotDisconnected.IsVisible = !connected;
-
-        var action = routed ? ResUI.DashDisconnect : ResUI.DashConnect;
-        txtPowerAction.Text = state switch
-        {
-            ZConnectState.Connecting => ResUI.DashConnecting,
-            ZConnectState.Connected or ZConnectState.Error => "Нажмите, чтобы отключить",
-            _ => "Нажмите, чтобы подключить",
-        };
+        var bar = ViewModel?.StatusBarViewModel;
+        var action = routed ? "Отключить" : connecting ? "Подключение…" :
+            bar?.SurveyBusy == true ? "Остановить" : bar?.HasActiveServer == false ? "Добавить подписку" :
+            connectAuto.IsChecked == true ? "Автоподключение" : "Подключить";
+        btnPower.IsEnabled = routed || !connecting;
+        txtPowerAction.Text = action;
         ToolTip.SetTip(btnPower, action);
         AutomationProperties.SetName(btnPower, action);
     }

@@ -40,17 +40,103 @@
         <Style Selector="StackPanel.SignalPoor Rectangle.SignalBar.On">
             <Setter Property="Fill" Value="{DynamicResource TropaDangerBrush}" />
         </Style>
+        <Style Selector="Button.Power">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="#16345C"/>
+            <Setter Property="CornerRadius" Value="24"/>
+            <Setter Property="MinHeight" Value="46"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="22,10"/>
+        </Style>
+        <Style Selector="Button.Power:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#E2EEFF"/>
+            <Setter Property="Foreground" Value="#16345C"/>
+        </Style>
+        <Style Selector="Button.Power:pressed">
+            <Setter Property="Opacity" Value="0.76"/>
+        </Style>
     </UserControl.Styles>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="14">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
-                <TextBlock FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Text="Подключение" />
-                <Button Grid.Column="1" Name="showSubscription" Content="＋ Добавить подписку"
-                    FontWeight="SemiBold" Padding="16,9" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" />
-                <Button Grid.Column="2" Name="transferSettings" Content="Экспорт / импорт" ToolTip.Tip="Перенести настройки, подписки и серверы" />
-                <ToggleSwitch Grid.Column="3" OffContent="Zen" OnContent="Pro"
-                    IsChecked="{Binding StatusBarViewModel.ProMode, Mode=TwoWay}" />
+    <Grid RowDefinitions="Auto,*" MaxWidth="900" Margin="4,0,12,0">
+        <StackPanel Spacing="10" Margin="0,0,0,10">
+            <Grid ColumnDefinitions="*,Auto" Margin="2,2">
+                <TextBlock Text="Подключение" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Button Name="showSubscription" Grid.Column="1" Content="＋ Добавить подписку" Classes="QuickAction" />
             </Grid>
+            <Border CornerRadius="22" ClipToBounds="True">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,90%">
+                        <GradientStop Color="#122949" Offset="0"/>
+                        <GradientStop Color="#1C477A" Offset="0.64"/>
+                        <GradientStop Color="#256887" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid>
+                    <Viewbox Height="120" VerticalAlignment="Bottom" Stretch="Fill" IsHitTestVisible="False">
+                        <Canvas Width="800" Height="140" ClipToBounds="True">
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,139 C 170,92 236,193 390,90 S 590,122 810,-46"/>
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,145 C 170,92 236,191 390,97 S 590,132 810,-37"/>
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,151 C 170,92 236,189 390,104 S 590,142 810,-28"/>
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,157 C 170,92 236,187 390,111 S 590,152 810,-19"/>
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,163 C 170,92 236,185 390,118 S 590,162 810,-10"/>
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,169 C 170,92 236,183 390,125 S 590,172 810,-1"/>
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,175 C 170,92 236,181 390,132 S 590,182 810,8"/>
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,181 C 170,92 236,179 390,139 S 590,192 810,17"/>
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,187 C 170,92 236,177 390,146 S 590,202 810,26"/>
+                            <Path Stroke="#206AD8EB" StrokeThickness="1" Data="M 0,193 C 170,92 236,175 390,153 S 590,212 810,35"/>
+                        </Canvas>
+                    </Viewbox>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="24,22">
+                        <StackPanel VerticalAlignment="Center" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <Ellipse Name="dotConnected" Width="9" Height="9" Fill="#73F2C2" IsVisible="False"/>
+                                <Ellipse Name="dotDisconnected" Width="9" Height="9" Fill="#D5E4F9"/>
+                                <TextBlock Foreground="#DAE9FF" FontSize="13" FontWeight="SemiBold" Text="TROPA"/>
+                            </StackPanel>
+                            <TextBlock Name="txtConnectionState" Foreground="White" FontSize="25" FontWeight="SemiBold"
+                                TextWrapping="Wrap" Text="{Binding StatusBarViewModel.ConnectionStateDisplay}"/>
+                            <TextBlock Foreground="#DFEDFF" TextTrimming="CharacterEllipsis" Name="routeCaption" Text="{Binding StatusBarViewModel.RouteDescription}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Name="btnPower" Classes="Power" VerticalAlignment="Center" HorizontalContentAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Width="18" Height="18" Data="M11 2h2v10h-2z M7 4L8 5.8A8 8 0 1 0 16 5.8L17 4A10 10 0 1 1 7 4Z"/>
+                                <TextBlock Name="txtPowerAction" FontSize="15" Text="Подключить"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+            <Button Name="btnChooseServer" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                CornerRadius="16" Background="{DynamicResource TropaCardAltBg}" Padding="18,12" AutomationProperties.Name="Выбрать сервер">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                    <PathIcon Data="{StaticResource IconServers}" Foreground="{DynamicResource TropaPrimaryBrush}" />
+                    <StackPanel Grid.Column="1" Spacing="3">
+                        <TextBlock Name="serverTitle" Text="{Binding StatusBarViewModel.ActiveServerName}" FontWeight="SemiBold" FontSize="16"
+                            Foreground="{DynamicResource TropaTitleTextBrush}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Name="pickPrompt" Text="Выбрать сервер" IsVisible="{Binding !StatusBarViewModel.HasActiveServer}" FontWeight="SemiBold"/>
+                        <TextBlock Name="transport" Text="{Binding StatusBarViewModel.TransportLabel}" FontSize="12"
+                            Foreground="{DynamicResource TropaSubtleTextBrush}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                                <StackPanel
+                                    x:Name="pnlSignalBars"
+                                    VerticalAlignment="Bottom"
+                                    Background="Transparent"
+                                    Orientation="Horizontal"
+                                    Spacing="2"
+                                    ToolTip.Tip="{x:Static resx:ResUI.LatencyUntested}">
+                                    <Rectangle x:Name="sigBar1" Width="3" Height="5" VerticalAlignment="Bottom" Classes="SignalBar" />
+                                    <Rectangle x:Name="sigBar2" Width="3" Height="8" VerticalAlignment="Bottom" Classes="SignalBar" />
+                                    <Rectangle x:Name="sigBar3" Width="3" Height="11" VerticalAlignment="Bottom" Classes="SignalBar" />
+                                    <Rectangle x:Name="sigBar4" Width="3" Height="14" VerticalAlignment="Bottom" Classes="SignalBar" />
+                                </StackPanel>
+                        <TextBlock Name="delayText" Foreground="{DynamicResource TropaTitleTextBrush}" Text="{Binding StatusBarViewModel.LatencyLabel}"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="22" Text="›" Foreground="{DynamicResource TropaPrimaryBrush}"/>
+                </Grid>
+            </Button>
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" Name="details" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8" Margin="0,0,10,20">
             <Border Name="subscriptionPanel" Classes="TropaCard" IsVisible="False">
                 <StackPanel Spacing="10">
                     <Grid ColumnDefinitions="*,Auto">
@@ -82,173 +168,8 @@
                     </WrapPanel>
                 </StackPanel>
             </Border>
-            <TextBlock Text="{Binding StatusBarViewModel.PauseLabel}" Foreground="{DynamicResource TropaAmberBrush}"
+            <TextBlock Name="pauseNote" Text="{Binding StatusBarViewModel.PauseLabel}" Foreground="{DynamicResource TropaAmberBrush}"
                 IsVisible="{Binding StatusBarViewModel.PauseLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <!--  Hero Connection Card  -->
-            <Border Classes="TropaHeroCard">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
-                    <StackPanel
-                        Grid.Column="0"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Spacing="8">
-                        <!--  Interactive Z-snake connect slider; State is set in UpdateConnectionVisuals  -->
-                        <controls:ZConnectButton
-                            x:Name="btnPower"
-                            Width="188"
-                            Height="156"
-                            AccentBrush="{DynamicResource TropaBrandGradientBrush}"
-                            AutomationProperties.Name="{x:Static resx:ResUI.DashConnect}"
-                            Command="{Binding ToggleConnectionCmd}"
-                            DiscBrush="{DynamicResource TropaCardAltBg}"
-                            DiscHoverBrush="{DynamicResource TropaHoverBg}"
-                            GlowBrush="{DynamicResource TropaCyanBrush}"
-                            HoverRingBrush="{DynamicResource TropaPrimaryBrush}"
-                            IdleBrush="{DynamicResource TropaSubtleTextBrush}"
-                            RingIdleBrush="{DynamicResource TropaBrandRingIdleBrush}"
-                            TrackGrooveBrush="{DynamicResource TropaZTrackGroove}"
-                            ToolTip.Tip="{x:Static resx:ResUI.DashConnect}"
-                            WarningBrush="{DynamicResource TropaAmberBrush}" />
-                        <TextBlock
-                            x:Name="txtPowerAction"
-                            HorizontalAlignment="Center"
-                            FontWeight="SemiBold"
-                            Foreground="{DynamicResource TropaSubtleTextBrush}"
-                            Text="{x:Static resx:ResUI.DashConnect}" />
-                    </StackPanel>
-
-                    <StackPanel
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Spacing="8">
-                        <WrapPanel Orientation="Horizontal">
-                            <Border Margin="0,0,6,4" x:Name="badgeConnection" Classes="StatusPill">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Ellipse
-                                        x:Name="dotConnected"
-                                        Width="8"
-                                        Height="8"
-                                        VerticalAlignment="Center"
-                                        Fill="{DynamicResource TropaSuccessBrush}"
-                                        IsVisible="False" />
-                                    <Ellipse
-                                        x:Name="dotDisconnected"
-                                        Width="8"
-                                        Height="8"
-                                        VerticalAlignment="Center"
-                                        Fill="{DynamicResource TropaSubtleTextBrush}" />
-                                    <TextBlock
-                                        x:Name="txtConnectionState"
-                                        FontWeight="SemiBold"
-                                        Text="{Binding StatusBarViewModel.ConnectionStateDisplay}" />
-                                </StackPanel>
-                            </Border>
-                            <Border
-                                Background="{DynamicResource TropaPrimarySoftBrush}"
-                                CornerRadius="999"
-                                IsVisible="{Binding StatusBarViewModel.ActiveRoutingName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                Padding="10,4">
-                                <TextBlock
-                                    Foreground="{DynamicResource TropaPrimaryBrush}"
-                                    Text="{Binding StatusBarViewModel.ActiveRoutingName}" />
-                            </Border>
-                            <!--  Subscription traffic / expiry chip (provider metadata of the active server)  -->
-                            <Border
-                                Classes="SubChip"
-                                Classes.SubWarning="{Binding StatusBarViewModel.ActiveSubscriptionWarning}"
-                                CornerRadius="999"
-                                IsVisible="{Binding StatusBarViewModel.ActiveSubscriptionDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                Padding="10,4"
-                                ToolTip.Tip="{Binding StatusBarViewModel.ActiveSubscriptionToolTip}">
-                                <Border.Styles>
-                                    <Style Selector="Border.SubChip">
-                                        <Setter Property="Background" Value="{DynamicResource TropaNeutralSoftBrush}" />
-                                    </Style>
-                                    <Style Selector="Border.SubChip > TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource TropaSubtleTextBrush}" />
-                                    </Style>
-                                    <Style Selector="Border.SubChip.SubWarning">
-                                        <Setter Property="Background" Value="{DynamicResource TropaAmberSoftBrush}" />
-                                    </Style>
-                                    <Style Selector="Border.SubChip.SubWarning > TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource TropaAmberBrush}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                    </Style>
-                                </Border.Styles>
-                                <TextBlock Text="{Binding StatusBarViewModel.ActiveSubscriptionDisplay}" />
-                            </Border>
-                        </WrapPanel>
-
-                        <Border
-                            Background="{DynamicResource TropaCardAltBg}"
-                            BorderBrush="{DynamicResource TropaCardBorder}"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            HorizontalAlignment="Left"
-                            Padding="12,8">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <StackPanel
-                                    x:Name="pnlSignalBars"
-                                    VerticalAlignment="Bottom"
-                                    Background="Transparent"
-                                    Orientation="Horizontal"
-                                    Spacing="2"
-                                    ToolTip.Tip="{x:Static resx:ResUI.LatencyUntested}">
-                                    <Rectangle x:Name="sigBar1" Width="3" Height="5" VerticalAlignment="Bottom" Classes="SignalBar" />
-                                    <Rectangle x:Name="sigBar2" Width="3" Height="8" VerticalAlignment="Bottom" Classes="SignalBar" />
-                                    <Rectangle x:Name="sigBar3" Width="3" Height="11" VerticalAlignment="Bottom" Classes="SignalBar" />
-                                    <Rectangle x:Name="sigBar4" Width="3" Height="14" VerticalAlignment="Bottom" Classes="SignalBar" />
-                                </StackPanel>
-                                <StackPanel Spacing="1">
-                                    <TextBlock
-                                        FontSize="11"
-                                        Foreground="{DynamicResource TropaSubtleTextBrush}"
-                                        Text="{x:Static resx:ResUI.DashCurrentServer}" />
-                                    <TextBlock
-                                        FontSize="16"
-                                        FontWeight="Bold"
-                                        Foreground="{DynamicResource TropaTitleTextBrush}"
-                                        MaxWidth="420"
-                                        Text="{Binding StatusBarViewModel.ActiveServerName}"
-                                        TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock
-                            Foreground="{DynamicResource TropaSubtleTextBrush}"
-                            IsVisible="{Binding StatusBarViewModel.RunningInfoDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                            Text="{Binding StatusBarViewModel.RunningInfoDisplay}"
-                            TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-
-                    <StackPanel
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        Spacing="8">
-                        <Button
-                            x:Name="btnCheckIp"
-                            MinWidth="168"
-                            Classes="QuickAction"
-                            Command="{Binding StatusBarViewModel.TestAvailabilityCmd}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <PathIcon Data="{StaticResource building_ping}" />
-                                <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.DashCheckIp}" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            x:Name="btnChooseServer"
-                            MinWidth="168"
-                            Classes="QuickAction">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <PathIcon Data="{StaticResource IconServers}" />
-                                <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.DashChangeServer}" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
             <!--  Connection Fault Strip (diagnostics): shown below the hero card while a fault is detected  -->
             <Border
                 x:Name="cardConnectionFault"
@@ -300,61 +221,38 @@
                     </StackPanel>
                 </Grid>
             </Border>
-
-            <Border Classes="TropaCard">
-                <StackPanel Spacing="8">
-                    <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="10">
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="Протокол и транспорт" Foreground="{DynamicResource TropaSubtleTextBrush}" />
-                            <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StatusBarViewModel.TransportLabel}" />
+            <Border Classes="TropaCard" Padding="16,12">
+                <StackPanel Spacing="10">
+                    <Grid Name="autoOptions" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding !StatusBarViewModel.RouteActive}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Подбирать сервер при подключении" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock FontSize="12" Text="TROPA Auto проверит доступные серверы подписки" Foreground="{DynamicResource TropaSubtleTextBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="5">
-                            <TextBlock Text="Задержка" Foreground="{DynamicResource TropaSubtleTextBrush}" />
-                            <TextBlock FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TropaPrimaryBrush}" Text="{Binding StatusBarViewModel.LatencyLabel}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Spacing="5">
-                            <TextBlock Text="Серверы / подписки" TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}" />
-                            <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding StatusBarViewModel.LibraryLabel}" />
-                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" Name="connectAuto" OffContent="" OnContent="" AutomationProperties.Name="Подбирать сервер при подключении"/>
                     </Grid>
-                    <TextBlock Text="{Binding StatusBarViewModel.SpeedProxyDisplay}" IsVisible="{Binding StatusBarViewModel.BlConnected}" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding StatusBarViewModel.QualityHistory}" TextWrapping="Wrap" />
-                    <Separator />
-                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StatusBarViewModel.RouteDescription}" />
-                    <TextBlock Text="Kill Switch включён · действуют исключения Windows"
-                        TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableKillSwitch}" />
-                    <TextBlock Text="Активен резервный канал Aether"
-                        TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableAether}" />
-                    <ComboBox ItemsSource="{Binding StatusBarViewModel.QualityNames}" HorizontalAlignment="Stretch"
-                        SelectedIndex="{Binding StatusBarViewModel.QualityIndex, Mode=TwoWay}" />
-                    <TextBlock Text="{Binding StatusBarViewModel.ProfileHint}" TextWrapping="Wrap" />
-                    <StackPanel Spacing="6" IsVisible="{Binding !StatusBarViewModel.RouteActive}">
-                        <Button Name="connectAuto" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" FontWeight="SemiBold"
-                            IsEnabled="{Binding !StatusBarViewModel.SurveyBusy}" Padding="14,11"
-                            Content="TROPA Auto · проверить и подключить" />
-                        <TextBlock Text="{Binding StatusBarViewModel.AutoMessage}" TextWrapping="Wrap"
+                        <TextBlock Name="autoNote" Text="{Binding StatusBarViewModel.AutoMessage}" TextWrapping="Wrap"
                             IsVisible="{Binding StatusBarViewModel.AutoMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <WrapPanel IsVisible="{Binding StatusBarViewModel.SurveyBusy}">
+                    <WrapPanel Name="surveyProgress" IsVisible="{Binding StatusBarViewModel.SurveyBusy}">
                         <Button Name="cancelAuto" Content="Остановить проверку" />
                         <TextBlock VerticalAlignment="Center" Margin="8,0" Text="{Binding StatusBarViewModel.SurveyText}" />
                     </WrapPanel>
-                    <Expander Header="Резерв и ограничения сети" HorizontalContentAlignment="Stretch">
-                    <StackPanel>
-                    <CheckBox Content="Исключать Hysteria 2, Naive QUIC, TUIC, WireGuard и KCP из автоподбора"
-                        IsChecked="{Binding StatusBarViewModel.SkipUdp, Mode=TwoWay}" />
-                    <CheckBox Content="Разрешить проверку и резерв из других включённых подписок"
-                        IsChecked="{Binding StatusBarViewModel.CrossSubscriptions, Mode=TwoWay}" />
-                    <CheckBox Content="Автосмена сервера при сбое"
-                        IsChecked="{Binding StatusBarViewModel.AutoFailover, Mode=TwoWay}" />
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}"
-                        Text="После трёх ошибок TROPA проверит резерв, если нет свежих замеров. По умолчанию в той же подписке." />
-                    </StackPanel>
-                    </Expander>
+                    <TextBlock Text="Kill Switch включён · действуют исключения Windows" Foreground="{DynamicResource TropaSubtleTextBrush}"
+                        TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableKillSwitch}" />
+                    <TextBlock Name="warpMessage" Text="Активен резервный канал Aether"
+                        TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableAether}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="Приоритет выбора" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        <ComboBox Name="qualityChoice" Grid.Column="1" MinWidth="155" ItemsSource="{Binding StatusBarViewModel.QualityNames}" SelectedIndex="{Binding StatusBarViewModel.QualityIndex, Mode=TwoWay}"/>
+                    </Grid>
+                    <TextBlock Name="subNote" Text="{Binding StatusBarViewModel.ActiveSubscriptionDisplay}" TextWrapping="Wrap"
+                        IsVisible="{Binding StatusBarViewModel.ActiveSubscriptionDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
             </Border>
-            <Expander Header="Быстрый выбор сервера" HorizontalContentAlignment="Stretch">
+            <WrapPanel>
+                <Button Name="btnCheckIp" Command="{Binding StatusBarViewModel.TestAvailabilityCmd}" Content="Проверить IP и пинг" Classes="QuickAction"/>
+                <Button Name="transferSettings" Content="Экспорт / импорт" Classes="QuickAction"/>
+            </WrapPanel>
+            <Expander Header="Проверка и выбор сервера" HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="8">
                     <WrapPanel>
                         <Button Name="surveyPeers" IsEnabled="{Binding !StatusBarViewModel.SurveyBusy}" Content="Проверить серверы" />
@@ -389,16 +287,22 @@
                 </ListBox>
                 </StackPanel>
             </Expander>
-            <Border Classes="TropaCard" IsVisible="{Binding StatusBarViewModel.ProMode}">
-                <StackPanel Spacing="6">
-                    <TextBlock Text="Задержка · последние 20 проверок" FontWeight="SemiBold" />
-
-                    <TextBlock Text="Высокая полоса — долгая задержка, × — нет ответа" TextWrapping="Wrap" />
-                    <Button Command="{Binding StatusBarViewModel.PauseFifteen}" Content="Пауза без VPN на 15 минут" />
-                </StackPanel>
-            </Border>
-            <Expander Header="Режим, маршруты и защита" HorizontalContentAlignment="Stretch"
-                IsExpanded="{Binding StatusBarViewModel.ProMode, Mode=OneWay}">
+            <Expander Name="morePanel" Header="Настройки VPN и автоматический резерв" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding StatusBarViewModel.ProfileHint}" TextWrapping="Wrap" />
+                    <Expander Header="Резерв и ограничения сети" HorizontalContentAlignment="Stretch">
+                    <StackPanel>
+                    <CheckBox Content="Исключать Hysteria 2, Naive QUIC, TUIC, WireGuard и KCP из автоподбора"
+                        IsChecked="{Binding StatusBarViewModel.SkipUdp, Mode=TwoWay}" />
+                    <CheckBox Content="Разрешить проверку и резерв из других включённых подписок"
+                        IsChecked="{Binding StatusBarViewModel.CrossSubscriptions, Mode=TwoWay}" />
+                    <CheckBox Content="Автосмена сервера при сбое"
+                        IsChecked="{Binding StatusBarViewModel.AutoFailover, Mode=TwoWay}" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}"
+                        Text="После трёх ошибок TROPA проверит резерв, если нет свежих замеров. По умолчанию в той же подписке." />
+                    </StackPanel>
+                    </Expander>
+            <Expander Header="Режим, маршруты и защита" HorizontalContentAlignment="Stretch">
             <StackPanel Spacing="12">
             <CheckBox Content="Подбирать MTU для TUN по сетевому адаптеру" IsChecked="{Binding StatusBarViewModel.AdaptiveMtu, Mode=TwoWay}" />
             <WrapPanel>
@@ -573,23 +477,14 @@
                     <ListBox Name="personalRoutes" ItemsSource="{Binding StatusBarViewModel.UserRoutes}" MaxHeight="220" />
                 </StackPanel>
             </Expander>
-
-            <Expander Header="Диагностика подключения" HorizontalContentAlignment="Stretch">
-                <StackPanel Spacing="10">
-                    <SelectableTextBlock Text="{Binding StatusBarViewModel.Checks}" TextWrapping="Wrap" />
-                    <WrapPanel>
-                        <Button Name="checkConnection" Content="Проверить" />
-                        <Button Name="checkInternet" Content="Тест сети без TROPA" ToolTip.Tip="Запросы к адресу теста задержки через системную сеть, без прокси TROPA" />
-                        <Button Name="restartConnection" Content="Перезапустить ядро" />
-                        <Button Name="copyReport" Content="Скопировать отчёт" />
-                    </WrapPanel>
-                    <TextBlock TextWrapping="Wrap" Text="Внешние проверки открываются в браузере. Сервис увидит IP браузера. Сравните результаты с ожидаемыми маршрутами." />
-                    <WrapPanel>
-                        <Button Name="externalDns" Content="Проверить DNS · dnsleaktest.com" />
-                        <Button Name="externalIPv6" Content="Проверить IPv6 · test-ipv6.com" />
-                    </WrapPanel>
                 </StackPanel>
             </Expander>
+            <Expander Header="Скорость и история" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding StatusBarViewModel.SpeedProxyDisplay}" IsVisible="{Binding StatusBarViewModel.BlConnected}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding StatusBarViewModel.QualityHistory}" TextWrapping="Wrap" />
+                    <TextBlock Text="Высокая полоса — долгая задержка, × — нет ответа" TextWrapping="Wrap" />
+                    <Button Command="{Binding StatusBarViewModel.PauseFifteen}" Content="Пауза без VPN на 15 минут" />
             <!--  Live Traffic Speed Card  -->
             <Border Classes="TropaCard">
                 <StackPanel Spacing="12">
@@ -672,7 +567,25 @@
                     </Border>
                 </StackPanel>
             </Border>
-
+                </StackPanel>
+            </Expander>
+            <Expander Header="Диагностика подключения" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="10">
+                    <SelectableTextBlock Text="{Binding StatusBarViewModel.Checks}" TextWrapping="Wrap" />
+                    <WrapPanel>
+                        <Button Name="checkConnection" Content="Проверить" />
+                        <Button Name="checkInternet" Content="Тест сети без TROPA" ToolTip.Tip="Запросы к адресу теста задержки через системную сеть, без прокси TROPA" />
+                        <Button Name="restartConnection" Content="Перезапустить ядро" />
+                        <Button Name="copyReport" Content="Скопировать отчёт" />
+                    </WrapPanel>
+                    <TextBlock TextWrapping="Wrap" Text="Внешние проверки открываются в браузере. Сервис увидит IP браузера. Сравните результаты с ожидаемыми маршрутами." />
+                    <WrapPanel>
+                        <Button Name="externalDns" Content="Проверить DNS · dnsleaktest.com" />
+                        <Button Name="externalIPv6" Content="Проверить IPv6 · test-ipv6.com" />
+                    </WrapPanel>
+                </StackPanel>
+            </Expander>
+            <Expander Header="Инструменты и ссылки" HorizontalContentAlignment="Stretch">
             <!--  Quick Actions Strip  -->
             <Border Classes="TropaCard" Padding="14">
                 <StackPanel Spacing="10">
@@ -738,6 +651,8 @@
                     </UniformGrid>
                 </StackPanel>
             </Border>
-        </StackPanel>
-    </ScrollViewer>
+            </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </UserControl>
