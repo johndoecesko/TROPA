@@ -294,7 +294,7 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     private void Reload()
     {
-        ReloadRequested.Publish();
+        if (StatusBarViewModel.Instance.NeedsCore) ReloadRequested.Publish();
     }
 
     public async Task SetSpeedTestResult(SpeedTestResult result)
@@ -616,7 +616,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         if (await ConfigTextHandler.SetDefaultServerIndex(indexId) == 0)
         {
             await RefreshServers();
-            if (StatusBarViewModel.Instance.NeedsCore) Reload();
+            Reload();
         }
     }
 

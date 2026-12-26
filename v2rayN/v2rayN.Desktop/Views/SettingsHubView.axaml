@@ -14,7 +14,8 @@
     Design.DataContext="{x:Static dd:DesignData.MainWindow}"
     mc:Ignorable="d">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="14">
+        <StackPanel Spacing="14" MaxWidth="900" Margin="4,2,16,24">
+            <TextBlock Text="Настройки" FontSize="21" FontWeight="SemiBold"/>
             <!--  Appearance Card  -->
             <Border Classes="TropaCard">
                 <StackPanel Spacing="12">
@@ -51,78 +52,16 @@
                 </StackPanel>
             </Border>
 
-            <!--  Network & Routing Card  -->
             <Border Classes="TropaCard">
-                <StackPanel Spacing="12">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <PathIcon Data="{StaticResource IconTune}" Foreground="{DynamicResource TropaPrimaryBrush}" />
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontSize="15"
-                            FontWeight="SemiBold"
-                            Foreground="{DynamicResource TropaTitleTextBrush}"
-                            Text="{x:Static resx:ResUI.SettingsNetwork}" />
-                    </StackPanel>
-
-                    <Grid
-                        ColumnDefinitions="*,*"
-                        ColumnSpacing="10"
-                        RowDefinitions="Auto,Auto,Auto"
-                        RowSpacing="10">
-                        <Button
-                            Grid.Row="0"
-                            Grid.Column="0"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Classes="QuickAction"
-                            Command="{Binding OptionSettingCmd}"
-                            Content="{x:Static resx:ResUI.menuSettingsGeneral}" />
-                        <Button
-                            Grid.Row="0"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Classes="QuickAction"
-                            Command="{Binding RoutingSettingCmd}"
-                            Content="{x:Static resx:ResUI.menuSettingsRouting}" />
-
-                        <Button
-                            Grid.Row="1"
-                            Grid.Column="0"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Classes="QuickAction"
-                            Command="{Binding DNSSettingCmd}"
-                            Content="{x:Static resx:ResUI.menuSettingsDns}" />
-                        <Button
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Classes="QuickAction"
-                            Command="{Binding RegionalPresetRussiaCmd}"
-                            Content="{x:Static resx:ResUI.menuUpdateRuRules}" />
-
-                        <Button
-                            Grid.Row="2"
-                            Grid.Column="0"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Classes="QuickAction"
-                            Command="{Binding SubSettingCmd}"
-                            Content="{x:Static resx:ResUI.menuSubManage}" />
-                        <Button
-                            Grid.Row="2"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Classes="QuickAction"
-                            Command="{Binding FullConfigTemplateCmd}"
-                            Content="{x:Static resx:ResUI.menuFullConfigTemplate}" />
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="Запускать TROPA при входе в систему" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        <ToggleSwitch Name="autoRun" Grid.Column="1" OnContent="" OffContent="" AutomationProperties.Name="Запускать TROPA при входе в систему"/>
                     </Grid>
+                    <TextBlock Name="startupFeedback" TextWrapping="Wrap" />
+                    <Button Content="Управление подписками" Command="{Binding SubSettingCmd}" Classes="QuickAction" />
                 </StackPanel>
             </Border>
-
             <!--  System & Maintenance Card  -->
             <Border Classes="TropaCard">
                 <StackPanel Spacing="12">
@@ -157,28 +96,6 @@
                             Command="{Binding GlobalHotkeySettingCmd}"
                             Content="{x:Static resx:ResUI.menuGlobalHotkeySetting}"
                             IsVisible="{Binding BlIsWindows}" />
-                        <Button
-                            Margin="0,0,8,8"
-                            Classes="QuickAction"
-                            Command="{Binding RebootAsAdminCmd}"
-                            Content="{x:Static resx:ResUI.menuRebootAsAdmin}"
-                            IsVisible="{Binding BlIsWindows}" />
-                        <Button
-                            x:Name="btnSettingsSetUWP"
-                            Margin="0,0,8,8"
-                            Classes="QuickAction"
-                            Content="{x:Static resx:ResUI.TbSettingsSetUWP}"
-                            IsVisible="{Binding BlIsWindows}" />
-                        <Button
-                            Margin="0,0,8,8"
-                            Classes="QuickAction"
-                            Command="{Binding OpenTheFileLocationCmd}"
-                            Content="{x:Static resx:ResUI.menuOpenProgramFolder}" />
-                        <Button
-                            Margin="0,0,8,8"
-                            Classes="QuickAction"
-                            Command="{Binding ClearServerStatisticsCmd}"
-                            Content="{x:Static resx:ResUI.menuClearServerStatistics}" />
                     </WrapPanel>
                     <SelectableTextBlock Name="updateNote" TextWrapping="Wrap" />
                 </StackPanel>
@@ -206,12 +123,89 @@
                             Content="{x:Static resx:ResUI.menuAbout}" />
                     </WrapPanel>
 
+                </StackPanel>
+            </Border>
+            <Expander Name="expertSettings" Header="Дополнительно" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="12">
+                    <WrapPanel>
+                        <Button Command="{Binding OptionSettingCmd}" Content="Параметры программы и сети" Margin="0,0,8,8"/>
+                        <Button Command="{Binding FullConfigTemplateCmd}" Content="{x:Static resx:ResUI.menuFullConfigTemplate}" Margin="0,0,8,8"/>
+                        <Button
+                            Margin="0,0,8,8"
+                            Classes="QuickAction"
+                            Command="{Binding RebootAsAdminCmd}"
+                            Content="{x:Static resx:ResUI.menuRebootAsAdmin}"
+                            IsVisible="{Binding BlIsWindows}" />
+                        <Button
+                            x:Name="btnSettingsSetUWP"
+                            Margin="0,0,8,8"
+                            Classes="QuickAction"
+                            Content="{x:Static resx:ResUI.TbSettingsSetUWP}"
+                            IsVisible="{Binding BlIsWindows}" />
+                        <Button
+                            Margin="0,0,8,8"
+                            Classes="QuickAction"
+                            Command="{Binding OpenTheFileLocationCmd}"
+                            Content="{x:Static resx:ResUI.menuOpenProgramFolder}" />
+                        <Button
+                            Margin="0,0,8,8"
+                            Classes="QuickAction"
+                            Command="{Binding ClearServerStatisticsCmd}"
+                            Content="{x:Static resx:ResUI.menuClearServerStatistics}" />
+                    </WrapPanel>
+                    <Expander Header="Резерв и ограничения сети" HorizontalContentAlignment="Stretch">
+                    <StackPanel>
+                    <CheckBox Content="Исключать Hysteria 2, Naive QUIC, TUIC, WireGuard и KCP из автоподбора"
+                        IsChecked="{Binding StatusBarViewModel.SkipUdp, Mode=TwoWay}" />
+                    <CheckBox Content="Разрешить проверку и резерв из других включённых подписок"
+                        IsChecked="{Binding StatusBarViewModel.CrossSubscriptions, Mode=TwoWay}" />
+                    <CheckBox Content="Автосмена сервера при сбое"
+                        IsChecked="{Binding StatusBarViewModel.AutoFailover, Mode=TwoWay}" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}"
+                        Text="После трёх ошибок TROPA проверит резерв, если нет свежих замеров. По умолчанию в той же подписке." />
+                    </StackPanel>
+                    </Expander>
+                    <WrapPanel>
+                        <Button Name="rememberWifi" Content="Запомнить режим и успешный сервер Wi-Fi" />
+                        <Button Name="forgetWifi" Content="Забыть привязки" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding StatusBarViewModel.WifiMessage}" />
+                    <!--  Aether WARP Reserve Channel  -->
+                    <Border Classes="TropaCard">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
+                            <StackPanel Grid.Column="0" Spacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource SemiIconBolt}" Foreground="{DynamicResource TropaCyanBrush}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource TropaTitleTextBrush}"
+                                        Text="Aether WARP (резервный канал)" />
+                                </StackPanel>
+                                <TextBlock
+                                    Foreground="{DynamicResource TropaSubtleTextBrush}"
+                                    Text="{Binding StatusBarViewModel.AetherStatusDisplay}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <CheckBox
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Content="HTTP/2 (обход блок. UDP)"
+                                IsChecked="{Binding StatusBarViewModel.AetherUseHttp2, Mode=TwoWay}" />
+                            <ToggleSwitch
+                                x:Name="togEnableAether"
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                IsChecked="{Binding StatusBarViewModel.EnableAether, Mode=TwoWay}"
+                                Theme="{DynamicResource SimpleToggleSwitch}" />
+                        </Grid>
+                    </Border>
                     <TextBlock
                         Foreground="{DynamicResource TropaSubtleTextBrush}"
                         Text="{x:Static resx:ResUI.menuCoreWebsites}" />
                     <WrapPanel x:Name="pnlCoreWebsites" Orientation="Horizontal" />
                 </StackPanel>
-            </Border>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

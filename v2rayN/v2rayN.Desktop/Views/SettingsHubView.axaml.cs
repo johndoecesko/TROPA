@@ -14,6 +14,13 @@ public partial class SettingsHubView : ReactiveUserControl<MainWindowViewModel>
     public SettingsHubView()
     {
         InitializeComponent();
+        Loaded += (_, _) =>
+        {
+            if (ViewModel != null) autoRun.IsChecked = ConfigTextHandler.Config.GuiItem.AutoRun;
+        };
+        autoRun.Click += async (_, _) => await ChangeStartupAsync();
+        rememberWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(false); };
+        forgetWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(true); };
         CancellationTokenSource? active = null;
         cancelUpdate.Click += (_, _) => active?.Cancel();
         portableUpdate.Click += async (_, _) =>
@@ -57,6 +64,33 @@ public partial class SettingsHubView : ReactiveUserControl<MainWindowViewModel>
                 _themeBindings = null;
             }));
         });
+    }
+
+    private async Task ChangeStartupAsync()
+    {
+        if (ViewModel == null) return;
+        var config = ConfigTextHandler.Config;
+        var previous = config.GuiItem.AutoRun;
+        autoRun.IsEnabled = false;
+        startupFeedback.Text = "Сохраняем…";
+        try
+        {
+            config.GuiItem.AutoRun = autoRun.IsChecked == true;
+            if (await ConfigTextHandler.SaveConfig() != 0)
+            {
+                config.GuiItem.AutoRun = previous;
+                startupFeedback.Text = "Не удалось сохранить настройку. Проверьте доступ к папке программы.";
+                return;
+            }
+            await AutoStartupHandler.UpdateTask(config);
+            startupFeedback.Text = "Настройка сохранена. Проверьте автозапуск при следующем входе.";
+        }
+        catch (Exception) { startupFeedback.Text = "Проверьте параметры автозапуска в системе."; }
+        finally
+        {
+            autoRun.IsChecked = config.GuiItem.AutoRun;
+            autoRun.IsEnabled = true;
+        }
     }
 
     private sealed class ThemeCleanup(Action onDispose) : IDisposable

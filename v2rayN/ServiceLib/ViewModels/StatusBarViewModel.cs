@@ -757,7 +757,8 @@ public partial class StatusBarViewModel : MyReactiveObject
         if (await ConfigDbHandler.SetDefaultRouting(item) == 0)
         {
             NoticeManager.Instance.SendMessageEx(ResUI.TipChangeRouting);
-            ReloadRequested.Publish();
+            RouteFeedback = NeedsCore ? "Профиль сохранён. Переподключаемся…" : "Профиль сохранён для следующего подключения.";
+            if (NeedsCore) ReloadRequested.Publish();
             await DispatcherRefreshIconInteraction.HandleSafe(RxVoid.Default);
         }
     }

@@ -1,11 +1,11 @@
 using Avalonia.Automation;
-using Avalonia.Input.Platform;
-using v2rayN.Desktop.Controls;
 
 namespace v2rayN.Desktop.Views;
 
 public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
 {
+    public event Action? ProtectionRequested;
+    public event Action? DiagnosisRequested;
     public event Action? TransferRequested;
     public event Action? NavigateToServersRequested;
 
@@ -17,25 +17,9 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         transferSettings.Click += (_, _) => TransferRequested?.Invoke();
         InitSubscriptionPanel();
 
-        if (Utils.IsNonWindows() && cmbSystemProxy.Items.IsReadOnly == false)
-        {
-            cmbSystemProxy.Items.RemoveAt(cmbSystemProxy.Items.Count - 1);
-            btnQuickScan.IsVisible = false;
-        }
-
-        async Task Edit(int action, int remove = -1)
-        {
-            if (ViewModel != null)
-                await ViewModel.StatusBarViewModel.EditRoute(ruleInput.Text ?? "", ruleType.SelectedIndex == 1, action, remove);
-        }
-        saveRoute.Click += async (_, _) => await Edit(ruleTarget.SelectedIndex);
-        inspectRoute.Click += async (_, _) => await Edit(-1);
-        removeRoute.Click += async (_, _) =>
-        {
-            if (personalRoutes.SelectedIndex >= 0) await Edit(-1, personalRoutes.SelectedIndex);
-        };
-        externalDns.Click += (_, _) => OpenTest("https://www.dnsleaktest.com/");
-        externalIPv6.Click += (_, _) => OpenTest("https://test-ipv6.com/");
+        btnQuickScan.IsVisible = Utils.IsWindows();
+        goProtection.Click += (_, _) => ProtectionRequested?.Invoke();
+        goDiagnosis.Click += (_, _) => DiagnosisRequested?.Invoke();
         suggestPeer.Click += async (_, _) =>
         {
             if (ViewModel != null) await ViewModel.StatusBarViewModel.PickMeasuredServer(ViewModel.ProfilesViewModel, false);
@@ -64,16 +48,6 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         surveyPeers.Click += async (_, _) => { if (ViewModel is { } vm) await vm.StatusBarViewModel.SurveyAsync(vm.ProfilesViewModel); };
         surveySpeed.Click += async (_, _) => { if (ViewModel is { } vm) await vm.StatusBarViewModel.SurveyAsync(vm.ProfilesViewModel, true); };
         stopSurvey.Click += (_, _) => ViewModel?.StatusBarViewModel.CancelSurvey();
-        checkInternet.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.CheckInternetAsync(); };
-        checkConnection.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.DiagnoseAsync(false); };
-        restartConnection.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.DiagnoseAsync(true); };
-        copyReport.Click += async (_, _) =>
-        {
-            if (ViewModel != null && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-                await clipboard.SetTextAsync(ViewModel.StatusBarViewModel.Checks);
-        };
-        rememberWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(false); };
-        forgetWifi.Click += async (_, _) => { if (ViewModel != null) await ViewModel.StatusBarViewModel.RememberWifiAsync(true); };
         btnChooseServer.Click += (_, _) => { connectAuto.IsChecked = false; NavigateToServersRequested?.Invoke(); };
         btnFaultOtherServer.Click += (_, _) => NavigateToServersRequested?.Invoke();
         btnFaultLogs.Click += (_, _) => NavigateToLogsRequested?.Invoke();
@@ -84,6 +58,14 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
             {
                 return;
             }
+
+            this.WhenAnyValue(v => v.ViewModel!.StatusBarViewModel.EnableTun)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
+                .Subscribe(_ =>
+                {
+                    var bar = ViewModel.StatusBarViewModel;
+                    UpdateConnectionVisuals(bar.BlConnected, bar.IsConnecting, bar.RouteActive);
+                }).DisposeWith(disposables);
 
             speedGraph.SetSamples(ViewModel.StatusBarViewModel.GetSpeedHistory());
 
@@ -200,12 +182,6 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         };
     }
 
-    private static void OpenTest(string url)
-    {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (Exception) { NoticeManager.Instance.EnqueueWarning("Не удалось открыть браузер"); }
-    }
-
     private async void ChooseProfile(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (sender is Button { Tag: string id } && ViewModel != null)
@@ -218,6 +194,10 @@ public partial class DashboardView : ReactiveUserControl<MainWindowViewModel>
         dotConnected.IsVisible = connected;
         dotDisconnected.IsVisible = !connected;
         var bar = ViewModel?.StatusBarViewModel;
+        coverage.Text = !routed ? "VPN выключен" :
+            bar?.EnableTun == true ? "VPN для всего устройства · действуют правила и исключения" :
+            "Часть приложений может выходить в интернет без VPN";
+        goProtection.Content = bar?.EnableTun == true ? "Настроить защиту" : "VPN для всего устройства";
         var action = routed ? "Отключить" : connecting ? "Подключение…" :
             bar?.SurveyBusy == true ? "Остановить" : bar?.HasActiveServer == false ? "Добавить подписку" :
             connectAuto.IsChecked == true ? "Автоподключение" : "Подключить";

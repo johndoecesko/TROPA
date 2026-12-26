@@ -320,6 +320,19 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
             NoticeManager.Instance.Enqueue(ResUI.FillFragmentParameterError);
             return;
         }
+        var protection = new RouteProtection
+        {
+            AutoRoute = TunAutoRoute, StrictRoute = TunStrictRoute, IPv6 = TunEnableIPv6Address,
+            UseSingBox = TunEnableLegacyProtect, Dns = TunDnsMode == Global.TunDnsModeDefault ? null : TunDnsMode,
+            Exclusions = TunRouteExcludeAddress?.Split([',', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
+        };
+        protection.ManagedLan = _config.TunModeItem.ManagedLan?.Intersect(protection.Exclusions ?? []).ToList();
+        if (ProtectionPolicy.Validate(protection) is { } problem)
+        {
+            NoticeManager.Instance.EnqueueWarning(problem);
+            return;
+        }
+
         var needReboot = EnableStatistics != _config.GuiItem.EnableStatistics
                           || DisplayRealTimeSpeed != _config.GuiItem.DisplayRealTimeSpeed
                         || EnableDragDropSort != _config.UiItem.EnableDragDropSort
@@ -399,15 +412,10 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         _config.SystemProxyItem.CustomSystemProxyScriptPath = CustomSystemProxyScriptPath;
 
         //tun mode
-        _config.TunModeItem.AutoRoute = TunAutoRoute;
-        _config.TunModeItem.StrictRoute = TunStrictRoute;
+        ProtectionPolicy.Apply(_config.TunModeItem, protection);
         _config.TunModeItem.Stack = TunStack;
         _config.TunModeItem.Mtu = TunMtu;
-        _config.TunModeItem.EnableIPv6Address = TunEnableIPv6Address;
         _config.TunModeItem.IcmpRouting = TunIcmpRouting;
-        _config.TunModeItem.EnableLegacyProtect = TunEnableLegacyProtect;
-        _config.TunModeItem.DnsMode = TunDnsMode == Global.TunDnsModeDefault ? null : TunDnsMode;
-        _config.TunModeItem.RouteExcludeAddress = Utils.String2List(TunRouteExcludeAddress);
         _config.TunModeItem.IPv4Address = TunIPv4Address;
         _config.TunModeItem.IPv6Address = TunIPv6Address;
 

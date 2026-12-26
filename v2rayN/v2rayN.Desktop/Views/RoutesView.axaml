@@ -1,0 +1,85 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.RoutesView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:v2rayN.Desktop.Views"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:dto="clr-namespace:ServiceLib.Models.Dto;assembly=ServiceLib"
+    xmlns:entities="clr-namespace:ServiceLib.Models.Entities;assembly=ServiceLib"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    d:DesignHeight="720"
+    d:DesignWidth="920"
+    x:DataType="vms:MainWindowViewModel"
+    Design.DataContext="{x:Static dd:DesignData.MainWindow}"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <views:RouteNameConverter x:Key="RouteName" />
+    </UserControl.Resources>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="14" MaxWidth="900" Margin="4,2,16,24">
+            <TextBlock Text="Маршруты" FontSize="21" FontWeight="SemiBold" />
+            <Border Classes="TropaCard">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Доступ к локальной сети" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Text="Роутер и другие устройства в найденных сетях будут доступны напрямую. Включайте только в доверенной сети." TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ToggleSwitch Name="allowLan" Grid.Column="1" OffContent="" OnContent="" AutomationProperties.Name="Доступ к локальной сети"/>
+                    </Grid>
+                    <TextBlock Name="lanNetworks" TextWrapping="Wrap" />
+                    <TextBlock Name="manualExclusions" TextWrapping="Wrap" />
+                    <TextBlock Name="lanFeedback" TextWrapping="Wrap" FontWeight="SemiBold" />
+                </StackPanel>
+            </Border>
+            <Border Classes="TropaCard">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Как открывать сайты" FontSize="16" FontWeight="SemiBold" />
+                    <ComboBox Name="cmbRoutings2" AutomationProperties.Name="Правила маршрутизации" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding StatusBarViewModel.RoutingItems}" SelectedItem="{Binding StatusBarViewModel.SelectedRouting, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="entities:RoutingItem">
+                                <TextBlock Text="{Binding Remarks, Converter={StaticResource RouteName}}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="Правила применяются к трафику, который проходит через TROPA." TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <Border Classes="TropaCard">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Сайты и приложения" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock TextWrapping="Wrap" Text="Личные правила действуют до правил профиля. Выше — важнее. Для программ включите VPN для всего устройства. Проверка показывает расчёт без сетевого запроса." />
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <ComboBox Name="ruleType" AutomationProperties.Name="Тип правила" SelectedIndex="0">
+                            <ComboBoxItem Content="Сайт" />
+                            <ComboBoxItem Content="Программа" />
+                        </ComboBox>
+                        <TextBox Name="ruleInput" AutomationProperties.Name="Сайт или программа" Grid.Column="1" PlaceholderText="example.org или firefox.exe" />
+                        <ComboBox Name="ruleTarget" AutomationProperties.Name="Действие" Grid.Column="2" SelectedIndex="0">
+                            <ComboBoxItem Content="Через VPN" />
+                            <ComboBoxItem Content="Напрямую" />
+                            <ComboBoxItem Content="Блокировать" />
+                        </ComboBox>
+                    </Grid>
+                    <WrapPanel>
+                        <Button Name="saveRoute" Content="Сохранить" />
+                        <Button Name="inspectRoute" Content="Проверить маршрут" />
+                        <Button Name="removeRoute" IsEnabled="False" Content="Удалить выбранное" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding StatusBarViewModel.RouteFeedback}" TextWrapping="Wrap" />
+                    <ListBox Name="personalRoutes" ItemsSource="{Binding StatusBarViewModel.UserRoutes}" MaxHeight="220" />
+                </StackPanel>
+            </Border>
+            <Expander Header="Дополнительно" HorizontalContentAlignment="Stretch">
+                <WrapPanel>
+                    <Button Command="{Binding RoutingSettingCmd}" Content="Редактор правил" Margin="0,0,8,8"/>
+                    <Button Command="{Binding RegionalPresetRussiaCmd}" Content="{x:Static resx:ResUI.menuUpdateRuRules}" />
+                </WrapPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

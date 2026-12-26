@@ -137,8 +137,21 @@ public class CoreTypeItem
     public ECoreType CoreType { get; set; }
 }
 
+public class RouteProtection
+{
+    public bool UseSingBox { get; set; } = true;
+    public bool AutoRoute { get; set; }
+    public bool StrictRoute { get; set; }
+    public bool IPv6 { get; set; }
+    public string? Dns { get; set; }
+    public List<string>? Exclusions { get; set; }
+    public List<string>? ManagedLan { get; set; }
+}
+
 public class TunModeItem
 {
+    public RouteProtection? VerifiedProtection { get; set; }
+    public List<string>? ManagedLan { get; set; }
     public bool EnableTun { get; set; }
     public bool EnableKillSwitch { get; set; }
     public bool AutoRoute { get; set; } = true;

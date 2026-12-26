@@ -13,6 +13,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     private enum NavSection
     {
         Dashboard,
+        Protection,
+        Routes,
+        Diagnostics,
         Servers,
         Proxies,
         Connections,
@@ -28,6 +31,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     private bool _blCloseByUser = false;
 
     private DashboardView? _dashboardView;
+    private ProtectionView? _protectionView;
+    private RoutesView? _routesView;
+    private DiagnosticsView? _diagnosticsView;
     private ProfilesView? _profilesView;
     private ClashProxiesView? _clashProxiesView;
     private ClashConnectionsView? _clashConnectionsView;
@@ -50,6 +56,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         btnExit.Click += MenuClose_Click;
 
         navDashboard.Click += (_, _) => NavigateTo(NavSection.Dashboard);
+        navProtection.Click += (_, _) => NavigateTo(NavSection.Protection);
+        navRoutes.Click += (_, _) => NavigateTo(NavSection.Routes);
+        navDiagnostics.Click += (_, _) => NavigateTo(NavSection.Diagnostics);
         navServers.Click += (_, _) => NavigateTo(NavSection.Servers);
         navProxies.Click += (_, _) => NavigateTo(NavSection.Proxies);
         navConnections.Click += (_, _) => NavigateTo(NavSection.Connections);
@@ -161,6 +170,16 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
         contentMain.Content = section switch
         {
+            NavSection.Protection => _protectionView ??= new ProtectionView { ViewModel = ViewModel },
+            NavSection.Routes => _routesView ??= new RoutesView { ViewModel = ViewModel },
+            NavSection.Diagnostics => _diagnosticsView ??= new DiagnosticsView
+            {
+                ViewModel = ViewModel,
+                OpenProtection = () => NavigateTo(NavSection.Protection),
+                OpenRoutes = () => NavigateTo(NavSection.Routes),
+                OpenServers = () => NavigateTo(NavSection.Servers),
+                OpenLogs = () => NavigateTo(NavSection.Logs)
+            },
             NavSection.Servers => EnsureProfilesView(),
             NavSection.Proxies => _clashProxiesView ??= new ClashProxiesView { DataContext = ViewModel?.ClashProxiesViewModel },
             NavSection.Connections => _clashConnectionsView ??= new ClashConnectionsView { DataContext = ViewModel?.ClashConnectionsViewModel },
@@ -175,6 +194,12 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         if (_dashboardView is null)
         {
             _dashboardView = new DashboardView { ViewModel = ViewModel };
+            _dashboardView.ProtectionRequested += () => NavigateTo(NavSection.Protection);
+            _dashboardView.DiagnosisRequested += async () =>
+            {
+                NavigateTo(NavSection.Diagnostics);
+                await _diagnosticsView!.CheckAsync();
+            };
             _dashboardView.TransferRequested += () => MenuBackupAndRestore_Click(this, new RoutedEventArgs());
             _dashboardView.NavigateToServersRequested += () => NavigateTo(NavSection.Servers);
             _dashboardView.NavigateToLogsRequested += () => NavigateTo(NavSection.Logs);
@@ -219,6 +244,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     private void UpdateNavButtonStates(NavSection activeSection)
     {
         navDashboard.Classes.Set("Active", activeSection == NavSection.Dashboard);
+        navProtection.Classes.Set("Active", activeSection == NavSection.Protection);
+        navRoutes.Classes.Set("Active", activeSection == NavSection.Routes);
+        navDiagnostics.Classes.Set("Active", activeSection == NavSection.Diagnostics);
         navServers.Classes.Set("Active", activeSection == NavSection.Servers);
         navProxies.Classes.Set("Active", activeSection == NavSection.Proxies);
         navConnections.Classes.Set("Active", activeSection == NavSection.Connections);

@@ -61,7 +61,7 @@ public partial class StatusBarViewModel
                 if (action < 0)
                 {
                     var found = QuickRoutes.Match(rules, rule);
-                    RouteFeedback = application && !EnableTun ? "Для процессов требуется TUN" :
+                    RouteFeedback = application && !EnableTun ? "Для программ включите VPN для всего устройства" :
                         found != null ? "По личным правилам · " + QuickRoutes.Describe(found) :
                         $"Личного правила нет. Действует профиль «{ActiveRoutingName}»";
                     return;
@@ -69,16 +69,78 @@ public partial class StatusBarViewModel
                 rules.RemoveAll(r => r.Remarks == rule.Remarks && (r.Process != null) == application);
                 rules.Insert(0, rule);
             }
+            var previous = _config.SystemProxyItem.QuickRoutes;
             _config.SystemProxyItem.QuickRoutes = rules;
-            await ConfigTextHandler.SaveConfig();
+            if (await ConfigTextHandler.SaveConfig() != 0)
+            {
+                _config.SystemProxyItem.QuickRoutes = previous;
+                RouteFeedback = "Не удалось записать правила. Проверьте доступ к папке программы.";
+                return;
+            }
             this.RaisePropertyChanged(nameof(UserRoutes));
-            RouteFeedback = application && !EnableTun ? "Сохранено. Для программ включите TUN" : "Правила сохранены";
-            ReloadRequested.Publish();
+            RouteFeedback = application && !EnableTun ? "Сохранено. Для программ включите VPN для всего устройства." :
+                NeedsCore ? "Правила сохранены. Переподключаемся…" : "Правила сохранены для следующего подключения.";
+            if (NeedsCore) ReloadRequested.Publish();
         }
         catch (ArgumentException) { RouteFeedback = "Проверьте домен или имя программы без пути"; }
     }
 
-    [Reactive] public partial string Checks { get; set; } = "Проверка использует адрес теста задержки и настройки TUN.";
+    [Reactive] public partial string Checks { get; set; } = "Проверка использует адрес теста задержки и настройки VPN.";
+    public async Task<string> ApplyProtectionAsync(RouteProtection next, bool start = false)
+    {
+        if (_reloading || SurveyBusy || IsConnecting || _savingProtection) return "Дождитесь завершения текущей операции.";
+        _savingProtection = true;
+        try { return await SaveProtectionAsync(next, start); }
+        finally { _savingProtection = false; }
+    }
+
+    private bool _savingProtection;
+
+    private async Task<string> SaveProtectionAsync(RouteProtection next, bool start)
+    {
+        if (start)
+        {
+            if (!HasActiveServer) return "Выберите сервер в разделе «Подключение».";
+            if (EnableAether) return "Сначала отключите резервный канал Aether.";
+            var server = await ConfigTextHandler.GetDefaultServer();
+            if (server == null || server.ConfigType == EConfigType.Custom)
+                return "Выберите обычный сервер. Пользовательская конфигурация управляет VPN самостоятельно.";
+            ProtectionPolicy.Recommend(next);
+        }
+        if (ProtectionPolicy.Validate(next) is { } problem) return problem;
+        if (next.ManagedLan is { Count: > 0 })
+            ProtectionPolicy.LimitLan(next, ProtectionPolicy.LocalNetworks());
+        var tun = _config.TunModeItem;
+        var previous = ProtectionPolicy.Capture(tun);
+        ProtectionPolicy.Apply(tun, next);
+        var elevate = start && !EnableTun && Utils.IsWindows() && !AllowEnableTun();
+        if (elevate) tun.EnableTun = true;
+        if (await ConfigTextHandler.SaveConfig() != 0)
+        {
+            if (elevate) tun.EnableTun = false;
+            ProtectionPolicy.Apply(tun, previous);
+            return "Не удалось записать настройки. Проверьте доступ к папке программы.";
+        }
+        if (elevate)
+        {
+            if (!ProcUtils.RebootAsAdmin())
+            {
+                tun.EnableTun = false;
+                await ConfigTextHandler.SaveConfig();
+                return "VPN не включён. Подтвердите запуск TROPA от имени администратора.";
+            }
+            await AppManager.Instance.AppExitAsync(true);
+            return "Перезапускаем TROPA для включения VPN.";
+        }
+        if (start && !EnableTun)
+        {
+            EnableTun = true;
+            return "Запрошено включение VPN. Проверьте статус в разделе «Подключение».";
+        }
+        if (EnableTun) ReloadRequested.Publish();
+        return EnableTun ? "Сохранено. Переподключаем VPN…" : "Сохранено. Изменения действуют в режиме VPN для всего устройства.";
+    }
+
     public async Task CheckInternetAsync()
     {
         if (RouteActive || EnableKillSwitch || KillSwitchManager.Instance.IsActive)
@@ -118,8 +180,10 @@ public partial class StatusBarViewModel
             if (generation != _generation) { Checks = "Маршрут изменился. Повторите проверку."; return; }
             var intact = SysProxyHandler.RouteIntact(_config);
             var tun = _config.TunModeItem;
-            var dnsRisk = !EnableTun || tun.DnsMode == "disabled";
-            var v6Risk = Utils.HasGlobalIPv6Address() && (!EnableTun || !tun.EnableIPv6Address);
+            var running = Ready && EnableTun ? _loadedProtection : null;
+            var dnsRisk = running?.Dns != "hijack" || !running.UseSingBox;
+            var v6Risk = running?.IPv6 != true || !running.AutoRoute;
+            var router = ProtectionPolicy.RouterReport(running?.Exclusions ?? tun.RouteExcludeAddress, EnableTun);
             var result = new List<string>
             {
                 NetworkInterface.GetIsNetworkAvailable() ? "Сетевой интерфейс доступен" : "Нет сети",
@@ -130,10 +194,16 @@ public partial class StatusBarViewModel
                 !BlSystemProxySet && !BlSystemProxyPac ? "Системный прокси TROPA не выбран" :
                     intact == true ? "Системный прокси соответствует настройкам" :
                     intact == false ? "Прокси Windows изменён извне. Возможен трафик вне TROPA." : "Не удалось проверить прокси",
-                dnsRisk ? "DNS · возможен выход запросов вне туннеля" : "DNS · перехват TUN не отключён",
-                v6Risk ? "IPv6 · возможен маршрут вне туннеля" : "IPv6 · явного конфликта настроек нет",
+                running == null ? "VPN устройства не подтверждён." :
+                    running.AutoRoute && running.StrictRoute ? "В настройках включён запрет обхода VPN. Действуют правила и исключения." :
+                    "Возможен обход VPN. Примените рекомендуемые настройки в разделе «Защита».",
+                dnsRisk ? "DNS · перехват не подтверждён" : "DNS · перехват настроен",
+                v6Risk ? "IPv6 · возможен маршрут вне VPN" : "IPv6 · маршрут через VPN настроен",
                 KillSwitchManager.Instance.IsActive ? "Kill Switch включён с исключениями" : "Kill Switch выключен",
-                "Проверка настроек не исключает утечки. Проверяйте внешний адрес и DNS отдельно."
+                router,
+                dnsRisk ? "Для защиты DNS откройте «Защита» и включите VPN для всего устройства." : "Проверьте DNS отдельно в браузере.",
+                v6Risk ? "В разделе «Защита» включите VPN устройства с IPv6 и повторите проверку." : "Доступность внешнего IPv6 проверяется отдельно в браузере.",
+                "Проверка настроек не подтверждает отсутствие утечек DNS и WebRTC."
             };
             Checks = string.Join(Environment.NewLine, result);
         }
@@ -198,7 +268,12 @@ public partial class StatusBarViewModel
     private string? _loadedId;
     private bool Ready => _loadedId == _runningIndexId && CoreManager.Instance.IsRouteRunning;
 
-    internal void MarkLoaded(string id) => _loadedId = id;
+    private RouteProtection? _loadedProtection;
+    internal void MarkLoaded(string id, RouteProtection? protection)
+    {
+        _loadedId = id;
+        _loadedProtection = protection;
+    }
 
     internal async Task StartMonitor(ProfilesViewModel profiles)
     {
@@ -275,6 +350,7 @@ public partial class StatusBarViewModel
     {
         _reloading = true;
         _loadedId = null;
+        _loadedProtection = null;
         ResetVerification();
     }
 
@@ -362,6 +438,12 @@ public partial class StatusBarViewModel
             BlConnected = delay > 0;
             if (BlConnected && _wifiKey is { } key && _config.SystemProxyItem.WifiProfiles?.ContainsKey(key) == true)
                 (_config.SystemProxyItem.WifiServers ??= [])[key] = id;
+            if (BlConnected && EnableTun && Ready && !_reloading && !_savingProtection)
+            {
+                if (!await ProtectionPolicy.RememberVerified(_config.TunModeItem, _loadedProtection, ConfigTextHandler.SaveConfig))
+                    NoticeManager.Instance.EnqueueWarning("Не удалось сохранить рабочие настройки VPN. Проверьте доступ к папке программы.");
+                if (!Current()) return;
+            }
             ActiveServerDelay = delay;
             ConnectionFaultManager.Instance.ReportAvailability(BlConnected);
             _next = DateTimeOffset.UtcNow.AddSeconds(BlConnected ? NetworkPreferences.Interval(QualityIndex) : 2);

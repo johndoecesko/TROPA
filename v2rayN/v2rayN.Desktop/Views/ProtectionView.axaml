@@ -1,0 +1,78 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.ProtectionView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:v2rayN.Desktop.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:dto="clr-namespace:ServiceLib.Models.Dto;assembly=ServiceLib"
+    xmlns:entities="clr-namespace:ServiceLib.Models.Entities;assembly=ServiceLib"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    d:DesignHeight="720"
+    d:DesignWidth="920"
+    x:DataType="vms:MainWindowViewModel"
+    Design.DataContext="{x:Static dd:DesignData.MainWindow}"
+    mc:Ignorable="d">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="14" MaxWidth="900" Margin="4,2,16,24">
+            <TextBlock Text="Защита" FontSize="21" FontWeight="SemiBold"/>
+            <Border Classes="TropaCard">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <PathIcon Data="{StaticResource IconDashboard}" Foreground="{DynamicResource TropaPrimaryBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding StatusBarViewModel.RouteDescription}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/>
+                    </Grid>
+                    <TextBlock Text="TROPA настроит маршруты, защиту DNS и IPv6. Выбранные правила и исключения сохранятся. Система может запросить права администратора." TextWrapping="Wrap"/>
+                    <Button Name="enableDevice" Content="Включить VPN для всего устройства" Padding="16,11" CornerRadius="16"
+                            FontWeight="SemiBold" Background="#2058A0" Foreground="White" IsVisible="{Binding !StatusBarViewModel.EnableTun}"/>
+                    <Button Name="disableDevice" Content="Выключить режим для всего устройства" Classes="QuickAction" IsVisible="{Binding StatusBarViewModel.EnableTun}"/>
+                    <TextBlock Name="summary" TextWrapping="Wrap"/>
+                    <TextBlock Name="protectionFeedback" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                </StackPanel>
+            </Border>
+            <Border Classes="TropaCard" IsVisible="{Binding BlIsWindows}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Блокировать интернет при обрыве VPN" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="Брандмауэр Windows ограничит исходящие соединения. Разрешающие правила и исключения продолжат действовать." TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <ToggleSwitch Name="togEnableKillSwitch" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent=""
+                                  AutomationProperties.Name="Блокировать интернет при обрыве VPN" ToolTip.Tip="Kill Switch"
+                                  IsChecked="{Binding StatusBarViewModel.EnableKillSwitch, Mode=TwoWay}"/>
+                </Grid>
+            </Border>
+            <Border Classes="TropaCard">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Восстановление настроек защиты" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Name="restoreHint" TextWrapping="Wrap"/>
+                    <WrapPanel>
+                        <Button Name="recommended" Content="Применить рекомендуемые" Classes="QuickAction" Margin="0,0,8,4"/>
+                        <Button Name="restoreVerified" Content="Вернуть проверенные" Classes="QuickAction" Margin="0,0,0,4"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <Expander Name="expertProtection" Header="Дополнительно" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Изменения применяются сразу. Отключение защиты может привести к обходу VPN." TextWrapping="Wrap"/>
+                    <CheckBox Name="autoRoutes" Content="Автоматическая настройка маршрутов" ToolTip.Tip="Auto Route"/>
+                    <CheckBox Name="strictRoutes" Content="Запретить обход VPN" ToolTip.Tip="Strict Route"/>
+                    <CheckBox Name="ipv6" Content="Направлять IPv6 через VPN"/>
+                    <CheckBox Name="dns" Content="Перехватывать DNS-запросы" ToolTip.Tip="DNS Hijack"/>
+                    <TextBlock Name="expertFeedback" TextWrapping="Wrap"/>
+                    <CheckBox Content="Подбирать MTU по сетевому адаптеру" IsChecked="{Binding StatusBarViewModel.AdaptiveMtu, Mode=TwoWay}"/>
+                    <Button Command="{Binding DNSSettingCmd}" Content="Настройки DNS"/>
+                    <TextBlock Text="Системный прокси" FontWeight="SemiBold"/>
+                    <ComboBox Name="cmbSystemProxy" AutomationProperties.Name="Системный прокси" HorizontalAlignment="Stretch"
+                              SelectedIndex="{Binding StatusBarViewModel.SystemProxySelected, Mode=TwoWay}">
+                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyClear}"/>
+                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxySet}"/>
+                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyNothing}"/>
+                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyPac}"/>
+                    </ComboBox>
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

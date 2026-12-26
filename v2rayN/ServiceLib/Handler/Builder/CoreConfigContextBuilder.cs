@@ -116,6 +116,12 @@ public class CoreConfigContextBuilder
                 }
             }
             appConfig.TunModeItem.RouteExcludeAddress = routeExcludeAddressList;
+            if (appConfig.TunModeItem.ManagedLan is { Count: > 0 })
+            {
+                var policy = ProtectionPolicy.Capture(appConfig.TunModeItem);
+                ProtectionPolicy.LimitLan(policy, ProtectionPolicy.LocalNetworks());
+                ProtectionPolicy.Apply(appConfig.TunModeItem, policy);
+            }
             context = context with { AppConfig = appConfig };
         }
         if (!context.AppConfig.CoreBasicItem.SendThrough.IsNullOrEmpty()

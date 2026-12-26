@@ -160,56 +160,59 @@
                         </Grid>
                     </StackPanel>
 
-                    <!--  Navigation Items  -->
-                    <StackPanel Spacing="4">
-                        <Button x:Name="navDashboard" Classes="NavItem Active">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <PathIcon Data="{StaticResource IconDashboard}" />
-                                <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.NavDashboard}" />
-                            </StackPanel>
-                        </Button>
-
-                        <Button x:Name="navServers" Classes="NavItem">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <PathIcon Data="{StaticResource IconServers}" />
-                                <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.NavServers}" />
-                            </StackPanel>
-                        </Button>
-
-                        <Button
-                            x:Name="navProxies"
-                            Classes="NavItem"
-                            IsVisible="{Binding ShowClashUI}">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <PathIcon Data="{StaticResource IconProxies}" />
-                                <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.NavProxies}" />
-                            </StackPanel>
-                        </Button>
-
-                        <Button
-                            x:Name="navConnections"
-                            Classes="NavItem"
-                            IsVisible="{Binding ShowClashUI}">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <PathIcon Data="{StaticResource IconConnections}" />
-                                <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.NavConnections}" />
-                            </StackPanel>
-                        </Button>
-
-                        <Button x:Name="navLogs" Classes="NavItem">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <PathIcon Data="{StaticResource IconLogs}" />
-                                <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.NavLogs}" />
-                            </StackPanel>
-                        </Button>
-
-                        <Button x:Name="navSettings" Classes="NavItem">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <PathIcon Data="{StaticResource IconSettings}" />
-                                <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.NavSettings}" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="3">
+                            <Button x:Name="navDashboard" Classes="NavItem" AutomationProperties.Name="Подключение">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource IconPower}" />
+                                    <TextBlock VerticalAlignment="Center" Text="Подключение" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="navProtection" Classes="NavItem" AutomationProperties.Name="Защита">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource IconDashboard}" />
+                                    <TextBlock VerticalAlignment="Center" Text="Защита" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="navRoutes" Classes="NavItem" AutomationProperties.Name="Маршруты">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource IconTune}" />
+                                    <TextBlock VerticalAlignment="Center" Text="Маршруты" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="navDiagnostics" Classes="NavItem" AutomationProperties.Name="Диагностика">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource IconConnections}" />
+                                    <TextBlock VerticalAlignment="Center" Text="Диагностика" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="navSettings" Classes="NavItem" AutomationProperties.Name="Настройки">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource IconSettings}" />
+                                    <TextBlock VerticalAlignment="Center" Text="Настройки" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Margin="12,14,0,4" Text="Инструменты" FontWeight="SemiBold" Foreground="{DynamicResource TropaSubtleTextBrush}" />
+                            <Button x:Name="navServers" Classes="NavItem" AutomationProperties.Name="Серверы">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource IconServers}" />
+                                    <TextBlock VerticalAlignment="Center" Text="Серверы" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="navLogs" Classes="NavItem" AutomationProperties.Name="Журнал">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource IconLogs}" />
+                                    <TextBlock VerticalAlignment="Center" Text="Журнал" />
+                                </StackPanel>
+                            </Button>
+                            <Expander Header="Дополнительно" IsVisible="{Binding ShowClashUI}" HorizontalContentAlignment="Stretch">
+                                <StackPanel>
+                                    <Button x:Name="navProxies" Classes="NavItem" Content="{x:Static resx:ResUI.NavProxies}" />
+                                    <Button x:Name="navConnections" Classes="NavItem" Content="{x:Static resx:ResUI.NavConnections}" />
+                                </StackPanel>
+                            </Expander>
+                        </StackPanel>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
 

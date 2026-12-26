@@ -113,7 +113,7 @@
                         <TextBlock Name="serverTitle" Text="{Binding StatusBarViewModel.ActiveServerName}" FontWeight="SemiBold" FontSize="16"
                             Foreground="{DynamicResource TropaTitleTextBrush}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Name="pickPrompt" Text="Выбрать сервер" IsVisible="{Binding !StatusBarViewModel.HasActiveServer}" FontWeight="SemiBold"/>
-                        <TextBlock Name="transport" Text="{Binding StatusBarViewModel.TransportLabel}" FontSize="12"
+                        <TextBlock Name="transport" Text="Выбрать другой сервер" IsVisible="{Binding StatusBarViewModel.HasActiveServer}" FontSize="12"
                             Foreground="{DynamicResource TropaSubtleTextBrush}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
@@ -143,9 +143,9 @@
                         <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FontSize="17" Text="Ссылка на подписку" />
                         <Button Grid.Column="1" Name="closeSubscription" Content="Закрыть" />
                     </Grid>
-                    <TextBlock TextWrapping="Wrap" Text="Вставьте подписку HTTPS или ссылку на сервер NaiveProxy, Hysteria 2 или AnyTLS. Сервер сохранится без подключения." />
+                    <TextBlock TextWrapping="Wrap" Text="Вставьте ссылку от провайдера. Серверы сохранятся без подключения." />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox Name="subscriptionInput" PasswordChar="●" PlaceholderText="https://…  ·  naive+https://…  ·  hy2://…  ·  anytls://…" MaxLength="16384"
+                        <TextBox Name="subscriptionInput" PasswordChar="●" PlaceholderText="Ссылка на подписку или сервер" MaxLength="16384"
                             AutomationProperties.Name="Ссылка на подписку" />
                         <Button Grid.Column="1" Name="pasteSubscription" Content="Вставить и загрузить" FontWeight="SemiBold" Background="{DynamicResource TropaBrandGradientBrush}" Foreground="White" />
                     </Grid>
@@ -221,6 +221,17 @@
                     </StackPanel>
                 </Grid>
             </Border>
+                <Border Classes="TropaCard" Padding="16,12">
+                    <StackPanel Spacing="8">
+                        <TextBlock Name="coverage" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding StatusBarViewModel.ActiveRoutingName}" TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.RouteActive}" />
+                        <WrapPanel>
+                            <Button Name="goProtection" Classes="QuickAction" Content="Настроить защиту" Margin="0,0,8,4"/>
+                            <Button Name="goDiagnosis" Classes="QuickAction" Content="Проверить защиту" Margin="0,0,8,4"/>
+                            <Button Name="btnCheckIp" Command="{Binding StatusBarViewModel.TestAvailabilityCmd}" Content="Проверить IP и задержку" Classes="QuickAction" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
             <Border Classes="TropaCard" Padding="16,12">
                 <StackPanel Spacing="10">
                     <Grid Name="autoOptions" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding !StatusBarViewModel.RouteActive}">
@@ -236,24 +247,21 @@
                         <Button Name="cancelAuto" Content="Остановить проверку" />
                         <TextBlock VerticalAlignment="Center" Margin="8,0" Text="{Binding StatusBarViewModel.SurveyText}" />
                     </WrapPanel>
-                    <TextBlock Text="Kill Switch включён · действуют исключения Windows" Foreground="{DynamicResource TropaSubtleTextBrush}"
+                    <TextBlock Text="Блокировка при обрыве включена · действуют исключения Windows" Foreground="{DynamicResource TropaSubtleTextBrush}"
                         TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableKillSwitch}" />
                     <TextBlock Name="warpMessage" Text="Активен резервный канал Aether"
                         TextWrapping="Wrap" IsVisible="{Binding StatusBarViewModel.EnableAether}" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBlock Text="Приоритет выбора" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                        <ComboBox Name="qualityChoice" Grid.Column="1" MinWidth="155" ItemsSource="{Binding StatusBarViewModel.QualityNames}" SelectedIndex="{Binding StatusBarViewModel.QualityIndex, Mode=TwoWay}"/>
-                    </Grid>
                     <TextBlock Name="subNote" Text="{Binding StatusBarViewModel.ActiveSubscriptionDisplay}" TextWrapping="Wrap"
                         IsVisible="{Binding StatusBarViewModel.ActiveSubscriptionDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
             </Border>
-            <WrapPanel>
-                <Button Name="btnCheckIp" Command="{Binding StatusBarViewModel.TestAvailabilityCmd}" Content="Проверить IP и пинг" Classes="QuickAction"/>
-                <Button Name="transferSettings" Content="Экспорт / импорт" Classes="QuickAction"/>
-            </WrapPanel>
             <Expander Header="Проверка и выбор сервера" HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="Приоритет выбора" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            <ComboBox Name="qualityChoice" Grid.Column="1" MinWidth="155" ItemsSource="{Binding StatusBarViewModel.QualityNames}" SelectedIndex="{Binding StatusBarViewModel.QualityIndex, Mode=TwoWay}"/>
+                        </Grid>
+                        <TextBlock Text="{Binding StatusBarViewModel.ProfileHint}" TextWrapping="Wrap" />
                     <WrapPanel>
                         <Button Name="surveyPeers" IsEnabled="{Binding !StatusBarViewModel.SurveyBusy}" Content="Проверить серверы" />
                         <Button Name="surveySpeed" IsEnabled="{Binding !StatusBarViewModel.SurveyBusy}" Content="Замерить скорость" ToolTip.Tip="Загружает тестовые данные, расходует трафик подписки" />
@@ -285,198 +293,6 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                </StackPanel>
-            </Expander>
-            <Expander Name="morePanel" Header="Настройки VPN и автоматический резерв" HorizontalContentAlignment="Stretch">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="{Binding StatusBarViewModel.ProfileHint}" TextWrapping="Wrap" />
-                    <Expander Header="Резерв и ограничения сети" HorizontalContentAlignment="Stretch">
-                    <StackPanel>
-                    <CheckBox Content="Исключать Hysteria 2, Naive QUIC, TUIC, WireGuard и KCP из автоподбора"
-                        IsChecked="{Binding StatusBarViewModel.SkipUdp, Mode=TwoWay}" />
-                    <CheckBox Content="Разрешить проверку и резерв из других включённых подписок"
-                        IsChecked="{Binding StatusBarViewModel.CrossSubscriptions, Mode=TwoWay}" />
-                    <CheckBox Content="Автосмена сервера при сбое"
-                        IsChecked="{Binding StatusBarViewModel.AutoFailover, Mode=TwoWay}" />
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TropaSubtleTextBrush}"
-                        Text="После трёх ошибок TROPA проверит резерв, если нет свежих замеров. По умолчанию в той же подписке." />
-                    </StackPanel>
-                    </Expander>
-            <Expander Header="Режим, маршруты и защита" HorizontalContentAlignment="Stretch">
-            <StackPanel Spacing="12">
-            <CheckBox Content="Подбирать MTU для TUN по сетевому адаптеру" IsChecked="{Binding StatusBarViewModel.AdaptiveMtu, Mode=TwoWay}" />
-            <WrapPanel>
-                <Button Name="rememberWifi" Content="Запомнить режим и успешный сервер Wi-Fi" />
-                <Button Name="forgetWifi" Content="Забыть привязки" />
-            </WrapPanel>
-            <TextBlock Text="{Binding StatusBarViewModel.WifiMessage}" />
-            <!--  2x2 Mode Controls Grid  -->
-            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
-                <!--  System Proxy  -->
-                <Border Grid.Row="0" Grid.Column="0" Classes="TropaCard">
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <PathIcon Data="{StaticResource IconProxies}" Foreground="{DynamicResource TropaPrimaryBrush}" />
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                FontWeight="SemiBold"
-                                Foreground="{DynamicResource TropaTitleTextBrush}"
-                                Text="{x:Static resx:ResUI.DashSystemProxy}" />
-                        </StackPanel>
-                        <ComboBox
-                            x:Name="cmbSystemProxy"
-                            HorizontalAlignment="Stretch"
-                            SelectedIndex="{Binding StatusBarViewModel.SystemProxySelected, Mode=TwoWay}">
-                            <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyClear}" />
-                            <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxySet}" />
-                            <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyNothing}" />
-                            <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyPac}" />
-                        </ComboBox>
-                    </StackPanel>
-                </Border>
-
-                <!--  Routing  -->
-                <Border Grid.Row="0" Grid.Column="1" Classes="TropaCard">
-                    <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
-                                <PathIcon Data="{StaticResource IconTune}" Foreground="{DynamicResource TropaPrimaryBrush}" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontWeight="SemiBold"
-                                    Foreground="{DynamicResource TropaTitleTextBrush}"
-                                    Text="{x:Static resx:ResUI.DashRouting}" />
-                            </StackPanel>
-                            <Button
-                                Grid.Column="1"
-                                Classes="IconButton"
-                                Command="{Binding RoutingSettingCmd}"
-                                ToolTip.Tip="{x:Static resx:ResUI.menuSettingsRouting}">
-                                <PathIcon Data="{StaticResource SemiIconEdit}" />
-                            </Button>
-                        </Grid>
-                        <ComboBox
-                            x:Name="cmbRoutings2"
-                            HorizontalAlignment="Stretch"
-                            DisplayMemberBinding="{CompiledBinding Remarks, x:DataType=entities:RoutingItem}"
-                            ItemsSource="{Binding StatusBarViewModel.RoutingItems}"
-                            SelectedItem="{Binding StatusBarViewModel.SelectedRouting, Mode=TwoWay}" />
-                    </StackPanel>
-                </Border>
-
-                <!--  TUN Mode  -->
-                <Border Grid.Row="1" Grid.Column="0" Classes="TropaCard">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <StackPanel Grid.Column="0" Spacing="6">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <PathIcon Data="{StaticResource IconDashboard}" Foreground="{DynamicResource TropaPrimaryBrush}" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontWeight="SemiBold"
-                                    Foreground="{DynamicResource TropaTitleTextBrush}"
-                                    Text="{x:Static resx:ResUI.DashTunMode}" />
-                            </StackPanel>
-                            <TextBlock
-                                Foreground="{DynamicResource TropaSubtleTextBrush}"
-                                Text="{x:Static resx:ResUI.DashTunHint}"
-                                TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ToggleSwitch
-                            x:Name="togEnableTun"
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            IsChecked="{Binding StatusBarViewModel.EnableTun, Mode=TwoWay}"
-                            Theme="{DynamicResource SimpleToggleSwitch}" />
-                    </Grid>
-                </Border>
-
-                <!--  Kill Switch  -->
-                <Border Grid.Row="1" Grid.Column="1" Classes="TropaCard">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <StackPanel Grid.Column="0" Spacing="6">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <PathIcon
-                                    Data="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M12,7C13.4,7 14.8,8.1 14.8,9.5V11C15.4,11 16,11.6 16,12.3V15.8C16,16.4 15.4,17 14.7,17H9.2C8.6,17 8,16.4 8,15.7V12.2C8,11.6 8.6,11 9.2,11V9.5C9.2,8.1 10.6,7 12,7M12,8.2C11.2,8.2 10.5,8.7 10.5,9.5V11H13.5V9.5C13.5,8.7 12.8,8.2 12,8.2Z"
-                                    Foreground="{DynamicResource TropaAmberBrush}" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontWeight="SemiBold"
-                                    Foreground="{DynamicResource TropaTitleTextBrush}"
-                                    Text="Kill Switch" />
-                            </StackPanel>
-                            <TextBlock
-                                Foreground="{DynamicResource TropaSubtleTextBrush}"
-                                Text="Ограничить исходящий трафик Windows. Действуют разрешающие правила и исключения."
-                                TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ToggleSwitch
-                            x:Name="togEnableKillSwitch"
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            IsChecked="{Binding StatusBarViewModel.EnableKillSwitch, Mode=TwoWay}"
-                            Theme="{DynamicResource SimpleToggleSwitch}" />
-                    </Grid>
-                </Border>
-            </Grid>
-
-            <!--  Aether WARP Reserve Channel  -->
-            <Border Classes="TropaCard">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
-                    <StackPanel Grid.Column="0" Spacing="4">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <PathIcon Data="{StaticResource SemiIconBolt}" Foreground="{DynamicResource TropaCyanBrush}" />
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                FontWeight="SemiBold"
-                                Foreground="{DynamicResource TropaTitleTextBrush}"
-                                Text="Aether WARP (резервный канал)" />
-                        </StackPanel>
-                        <TextBlock
-                            Foreground="{DynamicResource TropaSubtleTextBrush}"
-                            Text="{Binding StatusBarViewModel.AetherStatusDisplay}"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
-                    <CheckBox
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Content="HTTP/2 (обход блок. UDP)"
-                        IsChecked="{Binding StatusBarViewModel.AetherUseHttp2, Mode=TwoWay}" />
-                    <ToggleSwitch
-                        x:Name="togEnableAether"
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        IsChecked="{Binding StatusBarViewModel.EnableAether, Mode=TwoWay}"
-                        Theme="{DynamicResource SimpleToggleSwitch}" />
-                </Grid>
-            </Border>
-
-            </StackPanel>
-            </Expander>
-
-            <Expander Header="Сайты и приложения" HorizontalContentAlignment="Stretch">
-                <StackPanel Spacing="10">
-                    <TextBlock TextWrapping="Wrap" Text="Личные правила действуют до правил профиля. Выше — важнее. Для приложений требуется TUN. Проверка показывает расчёт без сетевого запроса." />
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                        <ComboBox Name="ruleType" SelectedIndex="0">
-                            <ComboBoxItem Content="Сайт" />
-                            <ComboBoxItem Content="Программа" />
-                        </ComboBox>
-                        <TextBox Name="ruleInput" Grid.Column="1" PlaceholderText="example.org или firefox.exe" />
-                        <ComboBox Name="ruleTarget" Grid.Column="2" SelectedIndex="0">
-                            <ComboBoxItem Content="Через VPN" />
-                            <ComboBoxItem Content="Напрямую" />
-                            <ComboBoxItem Content="Блокировать" />
-                        </ComboBox>
-                    </Grid>
-                    <WrapPanel>
-                        <Button Name="saveRoute" Content="Сохранить" />
-                        <Button Name="inspectRoute" Content="Проверить маршрут" />
-                        <Button Name="removeRoute" Content="Удалить выбранное" />
-                    </WrapPanel>
-                    <TextBlock Text="{Binding StatusBarViewModel.RouteFeedback}" TextWrapping="Wrap" />
-                    <ListBox Name="personalRoutes" ItemsSource="{Binding StatusBarViewModel.UserRoutes}" MaxHeight="220" />
-                </StackPanel>
-            </Expander>
                 </StackPanel>
             </Expander>
             <Expander Header="Скорость и история" HorizontalContentAlignment="Stretch">
@@ -569,22 +385,6 @@
             </Border>
                 </StackPanel>
             </Expander>
-            <Expander Header="Диагностика подключения" HorizontalContentAlignment="Stretch">
-                <StackPanel Spacing="10">
-                    <SelectableTextBlock Text="{Binding StatusBarViewModel.Checks}" TextWrapping="Wrap" />
-                    <WrapPanel>
-                        <Button Name="checkConnection" Content="Проверить" />
-                        <Button Name="checkInternet" Content="Тест сети без TROPA" ToolTip.Tip="Запросы к адресу теста задержки через системную сеть, без прокси TROPA" />
-                        <Button Name="restartConnection" Content="Перезапустить ядро" />
-                        <Button Name="copyReport" Content="Скопировать отчёт" />
-                    </WrapPanel>
-                    <TextBlock TextWrapping="Wrap" Text="Внешние проверки открываются в браузере. Сервис увидит IP браузера. Сравните результаты с ожидаемыми маршрутами." />
-                    <WrapPanel>
-                        <Button Name="externalDns" Content="Проверить DNS · dnsleaktest.com" />
-                        <Button Name="externalIPv6" Content="Проверить IPv6 · test-ipv6.com" />
-                    </WrapPanel>
-                </StackPanel>
-            </Expander>
             <Expander Header="Инструменты и ссылки" HorizontalContentAlignment="Stretch">
             <!--  Quick Actions Strip  -->
             <Border Classes="TropaCard" Padding="14">
@@ -593,6 +393,7 @@
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource TropaTitleTextBrush}"
                         Text="{x:Static resx:ResUI.DashQuickActions}" />
+                            <Button Name="transferSettings" Content="Экспорт / импорт" Classes="QuickAction"/>
                     <UniformGrid Columns="4" Rows="1">
                         <Button
                             Margin="0,0,6,0"

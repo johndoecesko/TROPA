@@ -1,0 +1,68 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.DiagnosticsView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:v2rayN.Desktop.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:dto="clr-namespace:ServiceLib.Models.Dto;assembly=ServiceLib"
+    xmlns:entities="clr-namespace:ServiceLib.Models.Entities;assembly=ServiceLib"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    d:DesignHeight="720"
+    d:DesignWidth="920"
+    x:DataType="vms:MainWindowViewModel"
+    Design.DataContext="{x:Static dd:DesignData.MainWindow}"
+    mc:Ignorable="d">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="14" MaxWidth="900" Margin="4,2,16,24">
+            <TextBlock Text="Диагностика" FontSize="21" FontWeight="SemiBold" />
+            <Border Classes="TropaCard">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="{Binding StatusBarViewModel.ConnectionStateDisplay}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <WrapPanel Name="actions">
+                        <Button Name="checkConnection" Content="Проверить подключение" Classes="QuickAction" Margin="0,0,8,4"/>
+                        <Button Name="restartConnection" Content="Переподключиться" IsEnabled="{Binding StatusBarViewModel.RouteActive}" Margin="0,0,8,4"/>
+                        <Button Name="copyReport" Content="Скопировать отчёт" Margin="0,0,0,4"/>
+                    </WrapPanel>
+                    <SelectableTextBlock Text="{Binding StatusBarViewModel.Checks}" TextWrapping="Wrap"/>
+                    <TextBlock Name="feedback" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                    <WrapPanel>
+                        <Button Name="fixProtection" Content="Настроить защиту" Margin="0,0,8,4"/>
+                        <Button Name="chooseServer" Content="Сменить сервер" Margin="0,0,8,4"/>
+                        <Button Name="showLog" Content="Открыть журнал" Margin="0,0,0,4"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <Border Classes="TropaCard">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Не открывается роутер?" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Text="VPN может перехватывать соединения с домашней сетью. Проверьте адрес роутера и разрешите локальный доступ в разделе «Маршруты»." TextWrapping="Wrap"/>
+                    <WrapPanel>
+                        <Button Name="fixLan" Content="Открыть маршруты" Classes="QuickAction" Margin="0,0,8,4"/>
+                        <Button Name="copyRouter" IsVisible="{Binding BlIsWindows}" Content="Скопировать команду проверки" ToolTip.Tip="PowerShell · Find-NetRoute -RemoteIPAddress 192.168.0.1"/>
+                    </WrapPanel>
+                    <TextBlock Name="routerFeedback" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <Border Classes="TropaCard">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Проверки в браузере" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Text="Если IPv6 включён, а сайты недоступны, сервер может не поддерживать IPv6. Попробуйте другой сервер. Сторонние сервисы увидят IP браузера." TextWrapping="Wrap"/>
+                    <WrapPanel>
+                        <Button Name="externalDns" Content="DNS · dnsleaktest.com" Margin="0,0,8,4"/>
+                        <Button Name="externalIPv6" Content="IPv6 · test-ipv6.com" Margin="0,0,8,4"/>
+                        <Button Name="externalRtc" Content="WebRTC · browserleaks.com" Margin="0,0,0,4"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <Expander Header="Проверка интернета без TROPA" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Запрос пойдёт к адресу проверки задержки через системную сеть. Отключите TROPA и блокировку при обрыве." TextWrapping="Wrap"/>
+                    <Button Name="checkInternet" Content="Проверить без TROPA"/>
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

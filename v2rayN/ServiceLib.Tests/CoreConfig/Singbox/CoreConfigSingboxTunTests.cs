@@ -3,6 +3,30 @@ namespace ServiceLib.Tests.CoreConfig.Singbox;
 public class CoreConfigSingboxTunTests : CoreConfigSingboxServiceTestsBase
 {
     [Test]
+    public async Task RecommendedProtectionIncludesDualStackDnsHijackAndOnlySelectedExceptions()
+    {
+        var config = CoreConfigTestFactory.CreateConfig(ECoreType.sing_box);
+        config.TunModeItem.EnableTun = true;
+        var policy = new RouteProtection { UseSingBox = false, Dns = "disabled" };
+        ProtectionPolicy.Recommend(policy);
+        ProtectionPolicy.SetLan(policy, ["192.168.0.0/24"]);
+        ProtectionPolicy.Apply(config.TunModeItem, policy);
+        await config.TunModeItem.EnableLegacyProtect.Should().BeTrue();
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+        var node = CoreConfigTestFactory.CreateSocksNode(ECoreType.sing_box);
+        var context = CoreConfigTestFactory.CreateContext(config, node, ECoreType.sing_box);
+        var result = new CoreConfigSingboxService(context).GenerateClientConfigContent();
+        await result.Success.Should().BeTrue();
+        var cfg = JsonUtils.Deserialize<SingboxConfig>(result.Data!.ToString())!;
+        var tun = cfg.inbounds.Single(i => i.type == "tun");
+        await (tun.auto_route == true && tun.strict_route == true).Should().BeTrue();
+        await tun.address!.Any(a => a.Contains(':')).Should().BeTrue();
+        await tun.dns_mode.Should().BeEqualTo("hijack");
+        await cfg.route.rules.Any(r => r.action == "hijack-dns").Should().BeTrue();
+        await tun.route_exclude_address!.Single().Should().BeEqualTo("192.168.0.0/24");
+    }
+
+    [Test]
     public async Task GenerateClientConfigContent_TunWithLoopbackPreSocks_ShouldKeepMixedInbound()
     {
         var config = CoreConfigTestFactory.CreateConfig(ECoreType.sing_box);

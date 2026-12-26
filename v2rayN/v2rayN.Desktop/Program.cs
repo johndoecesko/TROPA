@@ -21,6 +21,9 @@ internal class Program
             {
                 BuildAvaloniaApp().SetupWithoutStarting();
                 var dashboard = new Views.DashboardView();
+                var protection = new Views.ProtectionView();
+                var routes = new Views.RoutesView();
+                var diagnostics = new Views.DiagnosticsView();
                 var backup = new Views.BackupAndRestoreView();
                 var settings = new Views.SettingsHubView();
                 settings.Measure(new Avalonia.Size(920, 720));
@@ -28,8 +31,18 @@ internal class Program
                 backup.Measure(new Avalonia.Size(900, 600));
                 if (dashboard.FindControl<Button>("showSubscription") == null ||
                     dashboard.FindControl<TextBox>("subscriptionInput")?.PasswordChar != '●' ||
-                    dashboard.FindControl<Button>("saveRoute") == null ||
-                    dashboard.FindControl<Button>("checkConnection") == null ||
+                    dashboard.FindControl<Button>("saveRoute") != null ||
+                    dashboard.FindControl<Button>("checkConnection") != null ||
+                    dashboard.FindControl<Button>("goDiagnosis") == null ||
+                    routes.FindControl<Button>("saveRoute") == null ||
+                    routes.FindControl<ToggleSwitch>("allowLan") == null ||
+                    diagnostics.FindControl<Button>("checkConnection") == null ||
+                    diagnostics.FindControl<Button>("copyRouter") == null ||
+                    protection.FindControl<Button>("enableDevice") == null ||
+                    protection.FindControl<Button>("restoreVerified") == null ||
+                    protection.FindControl<Expander>("expertProtection")?.IsExpanded != false ||
+                    settings.FindControl<Expander>("expertSettings")?.IsExpanded != false ||
+                    settings.FindControl<ToggleSwitch>("autoRun") == null ||
                     dashboard.FindControl<ToggleSwitch>("connectAuto") == null ||
                     dashboard.FindControl<Button>("cancelAuto") == null ||
                     dashboard.FindControl<Button>("surveyPeers") == null ||
@@ -50,6 +63,13 @@ internal class Program
                 if (powerY == null || powerY != power.TranslatePoint(default, dashboard)?.Y ||
                     power.Bounds.Height < 40 || details.Bounds.Height < 100 || details.Offset.Y == 0)
                     throw new InvalidOperationException("Compact dashboard navigation failed");
+                foreach (var view in new UserControl[] { protection, routes, diagnostics, settings })
+                {
+                    host.Content = view;
+                    host.UpdateLayout();
+                    if (view.Bounds.Height < 100 || view.Bounds.Width < 300)
+                        throw new InvalidOperationException($"Compact layout failed for {view.GetType().Name}");
+                }
                 host.Content = null;
                 host.Close();
                 Environment.ExitCode = 0;

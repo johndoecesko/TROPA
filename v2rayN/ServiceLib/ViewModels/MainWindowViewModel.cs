@@ -773,7 +773,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             {
                 await StatusBarViewModel.InboundDisplayStatus();
             });
-            await Reload();
+            if (StatusBarViewModel.NeedsCore) await Reload();
         }
     }
 
@@ -788,7 +788,7 @@ public partial class MainWindowViewModel : MyReactiveObject
             {
                 await StatusBarViewModel.RefreshRoutingsMenu();
             });
-            await Reload();
+            if (StatusBarViewModel.NeedsCore) await Reload();
         }
     }
 
@@ -796,7 +796,7 @@ public partial class MainWindowViewModel : MyReactiveObject
     {
         var dnsSettingViewModel = new DNSSettingViewModel();
         var ret = await AppManager.Instance.WindowDialog.ShowDialogAsync(dnsSettingViewModel);
-        if (ret == true)
+        if (ret == true && StatusBarViewModel.NeedsCore)
         {
             await Reload();
         }
@@ -806,7 +806,7 @@ public partial class MainWindowViewModel : MyReactiveObject
     {
         var fullConfigTemplateViewModel = new FullConfigTemplateViewModel();
         var ret = await AppManager.Instance.WindowDialog.ShowDialogAsync(fullConfigTemplateViewModel);
-        if (ret == true)
+        if (ret == true && StatusBarViewModel.NeedsCore)
         {
             await Reload();
         }
@@ -882,6 +882,9 @@ public partial class MainWindowViewModel : MyReactiveObject
                 return;
             }
 
+            var route = allResult.PreSocksResult?.Context ?? allResult.MainResult.Context;
+            var protection = route.IsTunEnabled && route.Node.ConfigType != EConfigType.Custom
+                ? ProtectionPolicy.Capture(route.AppConfig.TunModeItem) : null;
             var ready = await Task.Run(async () =>
             {
                 if (!await CoreManager.Instance.LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context))
@@ -891,7 +894,7 @@ public partial class MainWindowViewModel : MyReactiveObject
                 return true;
             });
             if (!ready) return;
-            StatusBarViewModel.MarkLoaded(profileItem.IndexId);
+            StatusBarViewModel.MarkLoaded(profileItem.IndexId, protection);
             RxSchedulers.MainThreadScheduler.Schedule(async () =>
             {
                 var result = await StatusBarViewModel.TestServerAvailability();
@@ -972,7 +975,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         await ConfigTextHandler.SaveConfig();
         using var downloadService = await DownloadService.CreateDownloadServiceWithCheck();
         await new UpdateService(downloadService, _config, UpdateTaskHandler).UpdateGeoFileAll();
-        await Reload();
+        if (StatusBarViewModel.NeedsCore) await Reload();
     }
 
     #endregion Presets
